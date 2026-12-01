@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A power cut on a few nodes took SimpleDB down for two hours</title>
+<meta name="description" content="A visual explainer of the AWS SimpleDB US East disruption: how a survivable power loss and a too-short timeout became a deadlocked outage.">
+<meta name="ape-type" content="postmortem">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Postmortem · AWS SimpleDB · US East · June 13</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+  <header class="head">
+    <h1>A power cut on a few nodes took SimpleDB down for two hours</h1>
+    <p class="dek">The power loss was survivable. A timeout set too low made healthy nodes quit, and then the system could not bring them back.</p>
+    <div class="facts">
+      <div class="fact"><b class="f">2 h</b><span>Nearly every API call failed, 9:16 to 11:16 PM PDT</span></div>
+      <div class="fact"><b class="w">4 h 14 min</b><span>From 9:16 PM until CreateDomain and DeleteDomain errors ended at 1:30 AM PDT (derived from the timeline)</span></div>
+      <div class="fact"><b>500</b><span>Server-side error code on failed calls</span></div>
+    </div>
+  </header>
+
+  <section id="lead">
+    <figure class="fig wide">
+      <div class="fig-scroll"><svg viewBox="0 0 960 280" role="img" aria-label="Eight storage nodes talk to a lock service. Three have lost power."><rect class="n flow" x="370" y="18" width="220" height="62" rx="12"/><text class="t c" x="480" y="55">Lock service</text><path class="e plain" d="M106 170 L400 80" style="stroke:var(--line-2)"/><circle class="pkt" r="4.5"><animateMotion dur="2.4s" begin="-0.01s" repeatCount="indefinite" path="M106 170 L400 80" /></circle><g ><rect class="n " x="64" y="170" width="84" height="56" rx="10"/><text class="tm c" x="106.0" y="203.0">S1</text></g><path class="e plain" d="M214 170 L423 80" style="stroke:var(--line-2)"/><circle class="pkt" r="4.5"><animateMotion dur="2.4s" begin="-0.36s" repeatCount="indefinite" path="M214 170 L423 80" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/></circle><g ><rect class="n " x="172" y="170" width="84" height="56" rx="10"/><text class="tm c" x="214.0" y="203.0">S2</text></g><g ><rect class="n down" x="280" y="170" width="84" height="56" rx="10"/></g><path  class="x" d="M313.0 189.0L331.0 207.0M331.0 189.0L313.0 207.0"/><g ><rect class="n down" x="388" y="170" width="84" height="56" rx="10"/></g><path  class="x" d="M421.0 189.0L439.0 207.0M439.0 189.0L421.0 207.0"/><path class="e plain" d="M538 170 L491 80" style="stroke:var(--line-2)"/><circle class="pkt" r="4.5"><animateMotion dur="2.4s" begin="-1.41s" repeatCount="indefinite" path="M538 170 L491 80" /></circle><g ><rect class="n " x="496" y="170" width="84" height="56" rx="10"/><text class="tm c" x="538.0" y="203.0">S5</text></g><g ><rect class="n down" x="604" y="170" width="84" height="56" rx="10"/></g><path  class="x" d="M637.0 189.0L655.0 207.0M655.0 189.0L637.0 207.0"/><path class="e plain" d="M754 170 L537 80" style="stroke:var(--line-2)"/><circle class="pkt" r="4.5"><animateMotion dur="2.4s" begin="-2.11s" repeatCount="indefinite" path="M754 170 L537 80" /></circle><g ><rect class="n " x="712" y="170" width="84" height="56" rx="10"/><text class="tm c" x="754.0" y="203.0">S7</text></g><path class="e plain" d="M862 170 L560 80" style="stroke:var(--line-2)"/><circle class="pkt" r="4.5"><animateMotion dur="2.4s" begin="-2.46s" repeatCount="indefinite" path="M862 170 L560 80" keyPoints="1;0" keyTimes="0;1" calcMode="linear"/></circle><g ><rect class="n " x="820" y="170" width="84" height="56" rx="10"/><text class="tm c" x="862.0" y="203.0">S8</text></g><text class="tk" x="64" y="262">Storage nodes</text><text class="tk tf" x="280" y="262">Power lost</text><path class="dim k" d="M280 250H456M280 245V255M456 245V255" style="display:none"/></svg></div>
+      <figcaption><b>The starting point.</b> Power is gone on three nodes. The rest are still talking to the lock service. Drawn with 8 nodes and 3 failures for clarity; the source says only "multiple".</figcaption>
+    </figure>
+  </section>
+
+  <section id="story" data-nav="The story">
+    <h2>Five links, one chain</h2>
+    <p class="lede">Read this strip and you have the incident. The rest of the page unpacks each box.</p>
+    <ol class="recap wide"><li data-k="fault"><b>Trigger</b>Several storage nodes lose power at once, in one data center.</li><li data-k="warn"><b>Amplifier</b>The lock service is swamped de-registering them. Its replies slow down.</li><li data-k="fault"><b>Collapse</b>The handshake timeout is too low. Nodes miss handshakes, remove themselves, and the API returns 500.</li><li data-k="fault"><b>Stuck</b>Storage nodes need a metadata node's OK to rejoin. The metadata nodes are gone too.</li><li data-k="ok"><b>Fix</b>Engineers raise the timeout and restart some metadata nodes. Storage nodes rejoin.</li></ol>
+  </section>
+
+  <section id="concepts" data-nav="Concepts">
+    <h2>Six ideas make the rest easy</h2>
+    <div class="concepts wide"><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="A client calls the SimpleDB API, which reads and writes a domain that holds the data"><g ><rect class="n " x="8" y="40" width="64" height="34" rx="10"/><text class="tm c" x="40.0" y="62.0">Client</text></g><g ><rect class="n flow" x="108" y="40" width="64" height="34" rx="10"/><text class="tm c" x="140.0" y="62.0">API</text></g><g ><rect class="n " x="208" y="40" width="64" height="34" rx="10"/><text class="tm c" x="240.0" y="62.0">Domain</text></g><path class="e flow" d="M76 57H104"/><path class="e flow" d="M176 57H204"/><text class="ts c" x="140" y="100">calls, reads, writes</text></svg><h4>SimpleDB</h4><p>AWS's hosted database. Customers call its API, for example CreateDomain, to make a domain that holds their data. Some reads are eventually consistent: they can return slightly stale data.</p><span class="note">General background, not from the postmortem.</span></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="Three storage nodes with one metadata node pointing at them: ok to join"><g ><rect class="n " x="16" y="50" width="40" height="32" rx="10"/><text class="tm c" x="36.0" y="71.0">S</text></g><g ><rect class="n " x="64" y="50" width="40" height="32" rx="10"/><text class="tm c" x="84.0" y="71.0">S</text></g><g ><rect class="n " x="112" y="50" width="40" height="32" rx="10"/><text class="tm c" x="132.0" y="71.0">S</text></g><g ><rect class="n flow" x="206" y="50" width="58" height="32" rx="10"/><text class="tm c" x="235.0" y="71.0">M</text></g><path class="e flow" d="M202 66H162"/><text class="ts c" x="182" y="44">OK to join</text><text class="tk" x="16" y="108">Storage</text><text class="tk" x="206" y="108">Metadata</text></svg><h4>Storage and metadata nodes</h4><p>Storage nodes hold the data. Metadata nodes decide which storage nodes may join the cluster.</p></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="Three nodes registered with a lock service"><rect class="n flow" x="95" y="10" width="90" height="32" rx="9"/><text class="tm c" x="140" y="31">Lock</text><path class="e plain" d="M50 74L104 42" style="stroke:var(--line-2)"/><g ><rect class="n " x="30" y="74" width="40" height="30" rx="10"/><text class="tm c" x="50.0" y="94.0">N</text></g><path class="e plain" d="M140 74L140 42" style="stroke:var(--line-2)"/><g ><rect class="n " x="120" y="74" width="40" height="30" rx="10"/><text class="tm c" x="140.0" y="94.0">N</text></g><path class="e plain" d="M230 74L176 42" style="stroke:var(--line-2)"/><g ><rect class="n " x="210" y="74" width="40" height="30" rx="10"/><text class="tm c" x="230.0" y="94.0">N</text></g><text class="ts c" x="140" y="63">registered, alive</text></svg><h4>Lock service</h4><p>A shared coordinator. Nodes register with it so the system knows who is alive. A dead node gets de-registered.</p></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="A node sends a handshake to the lock service and must hear back within the timeout"><g ><rect class="n " x="12" y="30" width="58" height="34" rx="10"/><text class="tm c" x="41.0" y="52.0">Node</text></g><g ><rect class="n flow" x="210" y="30" width="58" height="34" rx="10"/><text class="tm c" x="239.0" y="52.0">Lock</text></g><path class="e flow" d="M74 40H206"/><path class="e flow" d="M206 56H74"/><path class="dim k" d="M74 92H176M74 86V98M176 86V98"/><text class="tm c" x="125" y="112">timeout</text></svg><h4>Handshake and timeout</h4><p>Nodes check in on a schedule. A reply slower than the timeout counts as a missed handshake.</p></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="A node that misses handshakes repeatedly takes itself out of the cluster"><rect class="n warn" x="10" y="34" width="32" height="32" rx="7"/><path class="x" d="M20 44l12 12M32 44l-12 12" style="stroke:var(--warn)"/><rect class="n warn" x="50" y="34" width="32" height="32" rx="7"/><path class="x" d="M60 44l12 12M72 44l-12 12" style="stroke:var(--warn)"/><rect class="n warn" x="90" y="34" width="32" height="32" rx="7"/><path class="x" d="M100 44l12 12M112 44l-12 12" style="stroke:var(--warn)"/><path class="e" d="M136 50H168"/><g ><rect class="n gone" x="174" y="34" width="92" height="32" rx="10"/><text class="tm c" x="220.0" y="55.0">out</text></g><text class="ts c" x="140" y="96">misses in a row, then leaves</text></svg><h4>Self-removal</h4><p>A node that keeps failing to reach the lock service takes itself out of the cluster. Usual aim, not stated in the source: keep a node that may be unhealthy from serving.</p><span class="note">General background, not from the postmortem.</span></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="Storage nodes need an OK from metadata nodes, but the metadata nodes are also down"><g ><rect class="n " x="14" y="32" width="96" height="40" rx="10"/><text class="tm c" x="62.0" y="57.0">Storage</text></g><g ><rect class="n gone" x="170" y="32" width="96" height="40" rx="10"/><text class="tm c" x="218.0" y="57.0">Metadata</text></g><path class="e fault dash" d="M114 52H166"/><text class="ts c" x="140" y="26">needs OK</text><text class="ts tf c" x="218" y="96">also down</text></svg><h4>Deadlock</h4><p>Recovery needs something that is itself down, so nothing moves. Someone outside has to break the loop.</p></div></div>
+    <h3>Terms</h3>
+    <dl class="terms wide"><div><dt>De-register</dt><dd>Remove a node from the lock service's list of live nodes.</dd></div><div><dt>Authorize</dt><dd>A metadata node's permission for a storage node to rejoin the cluster.</dd></div><div><dt>Throttled</dt><dd>Calls deliberately limited to ease load while a service recovers.</dd></div><div><dt>Eventually consistent read</dt><dd>A read that may not yet show the latest write.</dd></div><div><dt>HTTP 500</dt><dd>A server-side failure. The caller did nothing wrong.</dd></div><div><dt>PDT</dt><dd>Pacific Daylight Time. All times are as the source gives them.</dd></div></dl>
+  </section>
+
+  <section id="cascade" data-nav="The cascade">
+    <h2>Losing a few nodes made the healthy ones leave too</h2>
+    <p class="cue" data-l="Watch"><span>the load bar and the arrows to the cluster. Both change at step 3.</span></p>
+    <figure class="fig stepper wide" id="step-a"><div class="stage fig-scroll"><svg viewBox="0 0 960 400" role="img" aria-label="Five-step diagram of the cascade: power loss, lock service overload, missed handshakes, nodes leaving, API errors"><rect class="bnd" x="330" y="14" width="610" height="372" rx="16"/><text class="tk" x="352" y="40">Production cluster</text><text class="tk" x="366" y="80">Storage nodes</text><text class="tk" x="366" y="206">Metadata nodes</text><rect class="n flow" x="30" y="80" width="190" height="240" rx="14"/><text class="t c" x="125" y="112">Lock service</text><text class="tk" x="52" y="176">Load</text><rect class="n" x="52" y="188" width="146" height="14" rx="7"/><rect data-at="1 2" class="n ok" x="52" y="188" width="30" height="14" rx="7"/><rect data-s="3" class="n fault" x="52" y="188" width="146" height="14" rx="7"/><text data-at="1 2" class="ts c" x="125" y="232">calm</text><text data-s="3" class="ts tf c" x="125" y="232">overloaded</text><g data-s="3"><text class="ts c" x="125" y="268">de-registering</text><text class="ts c" x="125" y="286">3 failed nodes</text></g><path class="e flow" d="M224 192H326"/><path class="e flow" d="M326 214H224"/><g data-at="1 2"><text class="ts c" x="275" y="172">handshake</text><circle class="pkt" r="4.5"><animateMotion dur="1.2s" repeatCount="indefinite" path="M224 192H326"/></circle><circle class="pkt" r="4.5"><animateMotion dur="1.2s" begin="-.6s" repeatCount="indefinite" path="M326 214H224"/></circle></g><g data-at="3 4"><text class="ts tf c" x="275" y="172">slow replies</text><circle class="pkt fault" r="4.5"><animateMotion dur="3.6s" repeatCount="indefinite" path="M224 192H326"/></circle><circle class="pkt fault" r="4.5"><animateMotion dur="3.6s" begin="-1.8s" repeatCount="indefinite" path="M326 214H224"/></circle></g><g data-at="4"><text class="ts tf c" x="275" y="252">timeout set</text><text class="ts tf c" x="275" y="270">too low</text></g><g data-s="5"><text class="ts c" x="275" y="172">no handshakes</text></g><g data-at="1 2 3"><rect class="n ok" x="366" y="92" width="76" height="56" rx="10"/><text class="tm c" x="404.0" y="125.0">S1</text></g><g data-at="4"><rect class="n warn" x="366" y="92" width="76" height="56" rx="10"/><text class="tm c" x="404.0" y="125.0">S1</text></g><g data-s="5"><rect class="n gone" x="366" y="92" width="76" height="56" rx="10"/><text class="tm c" x="404.0" y="125.0">S1</text></g><g data-at="1"><rect class="n ok" x="458" y="92" width="76" height="56" rx="10"/><text class="tm c" x="496.0" y="125.0">S2</text></g><g data-s="2"><g ><rect class="n down" x="458" y="92" width="76" height="56" rx="10"/></g><path  class="x" d="M487.0 111.0L505.0 129.0M505.0 111.0L487.0 129.0"/></g><g data-at="1"><rect class="n ok" x="550" y="92" width="76" height="56" rx="10"/><text class="tm c" x="588.0" y="125.0">S3</text></g><g data-s="2"><g ><rect class="n down" x="550" y="92" width="76" height="56" rx="10"/></g><path  class="x" d="M579.0 111.0L597.0 129.0M597.0 111.0L579.0 129.0"/></g><g data-at="1 2 3"><rect class="n ok" x="642" y="92" width="76" height="56" rx="10"/><text class="tm c" x="680.0" y="125.0">S4</text></g><g data-at="4"><rect class="n warn" x="642" y="92" width="76" height="56" rx="10"/><text class="tm c" x="680.0" y="125.0">S4</text></g><g data-s="5"><rect class="n gone" x="642" y="92" width="76" height="56" rx="10"/><text class="tm c" x="680.0" y="125.0">S4</text></g><g data-at="1"><rect class="n ok" x="734" y="92" width="76" height="56" rx="10"/><text class="tm c" x="772.0" y="125.0">S5</text></g><g data-s="2"><g ><rect class="n down" x="734" y="92" width="76" height="56" rx="10"/></g><path  class="x" d="M763.0 111.0L781.0 129.0M781.0 111.0L763.0 129.0"/></g><g data-at="1 2 3"><rect class="n ok" x="826" y="92" width="76" height="56" rx="10"/><text class="tm c" x="864.0" y="125.0">S6</text></g><g data-at="4"><rect class="n warn" x="826" y="92" width="76" height="56" rx="10"/><text class="tm c" x="864.0" y="125.0">S6</text></g><g data-s="5"><rect class="n gone" x="826" y="92" width="76" height="56" rx="10"/><text class="tm c" x="864.0" y="125.0">S6</text></g><g data-at="1 2 3"><rect class="n ok" x="366" y="218" width="76" height="56" rx="10"/><text class="tm c" x="404.0" y="251.0">M1</text></g><g data-at="4"><rect class="n warn" x="366" y="218" width="76" height="56" rx="10"/><text class="tm c" x="404.0" y="251.0">M1</text></g><g data-s="5"><rect class="n gone" x="366" y="218" width="76" height="56" rx="10"/><text class="tm c" x="404.0" y="251.0">M1</text></g><g data-at="1 2 3"><rect class="n ok" x="458" y="218" width="76" height="56" rx="10"/><text class="tm c" x="496.0" y="251.0">M2</text></g><g data-at="4"><rect class="n warn" x="458" y="218" width="76" height="56" rx="10"/><text class="tm c" x="496.0" y="251.0">M2</text></g><g data-s="5"><rect class="n gone" x="458" y="218" width="76" height="56" rx="10"/><text class="tm c" x="496.0" y="251.0">M2</text></g><g data-at="1 2 3"><rect class="n ok" x="550" y="218" width="76" height="56" rx="10"/><text class="tm c" x="588.0" y="251.0">M3</text></g><g data-at="4"><rect class="n warn" x="550" y="218" width="76" height="56" rx="10"/><text class="tm c" x="588.0" y="251.0">M3</text></g><g data-s="5"><rect class="n gone" x="550" y="218" width="76" height="56" rx="10"/><text class="tm c" x="588.0" y="251.0">M3</text></g><g data-at="1 2 3 4"><rect class="n" x="656" y="218" width="246" height="56" rx="10"/><text class="t c" x="779" y="251">API requests</text></g><g data-s="5"><rect class="n fault" x="656" y="218" width="246" height="56" rx="10"/><text class="t c" x="779" y="251">API requests → HTTP 500</text></g><text data-at="1" class="t tg" x="352" y="352">All nodes serving. Replies arrive inside the timeout.</text><text data-at="2" class="t tw" x="352" y="352">Three storage nodes lost power.</text><text data-at="3" class="t tw" x="352" y="352">The lock service is busy removing them.</text><text data-at="4" class="t tw" x="352" y="352">Healthy nodes miss handshakes.</text><text data-at="5" class="t tf" x="352" y="352">Nodes leave the cluster. The API fails.</text></svg></div>
+<ol class="cap"><li><strong>Normal: every node checks in.</strong><span>Storage and metadata nodes handshake with the lock service on a schedule. Replies land inside the timeout.</span></li><li><strong>Power fails on several storage nodes at once.</strong><span>All in one data center. They stop answering.</span></li><li><strong>The lock service gets swamped.</strong><span>It has to de-register every failed node. That sudden load slows its replies to everyone else.</span></li><li><strong>Healthy nodes start missing handshakes.</strong><span>The handshake timeout was set too low for a busy lock service, so slow replies count as missed.</span></li><li><strong>Nodes remove themselves, and the API fails.</strong><span>After repeated timeouts, storage and metadata nodes leave the production cluster. Requests return HTTP 500.</span></li></ol><div class="legend"><span><i class="ok"></i>serving</span><span><i class="warn"></i>missing handshakes</span><span><i class="down"></i>no power</span><span><i class="gone"></i>left the cluster</span></div><figcaption><b>The cascade.</b> Node and failure counts are illustrative. The sequence is from the postmortem. Click any step to jump to it.</figcaption></figure>
+  </section>
+
+  <section id="try" data-nav="Try it">
+    <h2>One timeout value decided blip or outage</h2>
+    <ul class="rules">
+      <li>The <span class="ref" data-ref="timeout">timeout</span> is the dashed line. A reply slower than it counts as a miss.</li>
+      <li>A node leaves after 3 misses in a row.<span class="model">model rule</span> Each departure adds work for the lock service, so <span class="ref" data-ref="latency">reply time</span> climbs.<span class="model">model rule</span></li>
+      <li>Both rules are this page's toy, not the source. The source says only that nodes left after repeated timeouts.</li>
+    </ul>
+    <p class="cue" data-l="Try"><span>start at 300 ms, which reproduces the outage. Slide right until the <span class="ref" data-ref="nodes">nodes</span> survive.</span></p>
+    <figure class="fig wide"><div class="live" id="sim">
+<div class="panel">
+ <label>Handshake timeout <span class="read"><output id="tv">300</output><small>ms</small></span>
+  <input id="tin" type="range" min="200" max="1000" step="20" value="300" aria-label="Handshake timeout in milliseconds"></label>
+ <button class="btn danger" id="bcut" type="button">Cut power on 3 storage nodes</button>
+ <button class="btn" id="bfix" type="button" disabled>Apply the fix</button>
+ <button class="btn" id="brst" type="button">Reset</button>
+ <div class="meters"><span>Reply time now<b id="rt">100</b>ms</span><span>Backlog<b id="bk">0</b>units</span></div>
+ <div class="status" id="st" role="status">Idle. Pick a timeout, then cut power.</div>
+</div>
+<div class="fig-scroll"><svg viewBox="0 0 960 300" role="img" aria-label="Left: lock service reply time per handshake round against the timeout line. Right: state of each storage and metadata node."><text class="tk" x="70" y="16">Lock service reply time</text><path class="rail" d="M70 24V236H560"/><text class="ts r" x="62" y="40" text-anchor="end">1000 ms</text><text class="ts" x="62" y="240" text-anchor="end">0</text><g data-ref="band" id="g-band"></g><g data-ref="timeout" id="g-timeout"></g><g data-ref="latency" id="g-lat"></g><text class="tk" x="70" y="262">Time, in handshake rounds →</text><text class="tk" x="616" y="40">Storage nodes</text><text class="tk" x="616" y="184">Metadata nodes</text><g data-ref="nodes" id="g-nodes"></g></svg></div></div>
+      <p class="toyrules"><b>How the toy works.</b> A round is one handshake interval. Reply time is 100 ms plus 60 ms per unit of backlog. Each departure adds 4 units. The lock service clears 2 units per round. Each node has a slightly different limit (90% to 110% of the slider).</p>
+      <figcaption><b>A toy model, not the real system.</b> The postmortem gives no latencies or retry counts. The numbers (3 misses, load per departure, 6 + 3 nodes) are invented to show the shape of the failure.</figcaption>
+    </figure>
+    <p><b>What it shows, if you never touch the slider:</b> in this toy the cliff sits between 620 and 640 ms. Below it, a brief spike snowballs. Above it, the same power loss passes.</p>
+    <div class="snaps wide"><div class="snap bad"><h4>Timeout 300 ms</h4><span class="v">Outage. Every metadata node left.</span><svg viewBox="0 0 420 196" role="img" aria-label="Reply time per round against a timeout of 300 ms, and the final state of the nine nodes"><path class="rail" d="M50 8V130H400"/><text class="ts" x="44" y="16" text-anchor="end">1000</text><text class="ts" x="44" y="134" text-anchor="end">0</text><path d="M50 95H400" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/><text class="tm" x="56" y="89" text-anchor="start">timeout 300 ms</text><polyline points="50,33 81,47 112,62 143,19 174,33 205,47 235,62 266,76 297,90 328,104" fill="none" stroke="var(--flow)" stroke-width="2"/><circle cx="50" cy="33" r="3.2" style="fill:var(--fault)"/><circle cx="81" cy="47" r="3.2" style="fill:var(--fault)"/><circle cx="112" cy="62" r="3.2" style="fill:var(--fault)"/><circle cx="143" cy="19" r="3.2" style="fill:var(--fault)"/><circle cx="174" cy="33" r="3.2" style="fill:var(--fault)"/><circle cx="205" cy="47" r="3.2" style="fill:var(--fault)"/><circle cx="235" cy="62" r="3.2" style="fill:var(--fault)"/><circle cx="266" cy="76" r="3.2" style="fill:var(--fault)"/><circle cx="297" cy="90" r="3.2" style="fill:var(--fault)"/><circle cx="328" cy="104" r="3.2" style="fill:var(--flow)"/><rect class="n gone" x="50" y="158" width="32" height="26" rx="6"/><text class="tk c" x="66" y="175">S1</text><rect class="n down" x="90" y="158" width="32" height="26" rx="6"/><text class="tk c" x="106" y="175">S2</text><rect class="n down" x="130" y="158" width="32" height="26" rx="6"/><text class="tk c" x="146" y="175">S3</text><rect class="n gone" x="170" y="158" width="32" height="26" rx="6"/><text class="tk c" x="186" y="175">S4</text><rect class="n down" x="210" y="158" width="32" height="26" rx="6"/><text class="tk c" x="226" y="175">S5</text><rect class="n gone" x="250" y="158" width="32" height="26" rx="6"/><text class="tk c" x="266" y="175">S6</text><rect class="n gone" x="290" y="158" width="32" height="26" rx="6"/><text class="tk c" x="306" y="175">M1</text><rect class="n gone" x="330" y="158" width="32" height="26" rx="6"/><text class="tk c" x="346" y="175">M2</text><rect class="n gone" x="370" y="158" width="32" height="26" rx="6"/><text class="tk c" x="386" y="175">M3</text></svg></div><div class="snap good"><h4>Timeout 800 ms</h4><span class="v">Rode it out. No node left.</span><svg viewBox="0 0 420 196" role="img" aria-label="Reply time per round against a timeout of 800 ms, and the final state of the nine nodes"><path class="rail" d="M50 8V130H400"/><text class="ts" x="44" y="16" text-anchor="end">1000</text><text class="ts" x="44" y="134" text-anchor="end">0</text><path d="M50 36H400" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/><text class="tm" x="398" y="30" text-anchor="end">timeout 800 ms</text><polyline points="50,33 81,47 112,62 143,76 174,90 205,104" fill="none" stroke="var(--flow)" stroke-width="2"/><circle cx="50" cy="33" r="3.2" style="fill:var(--fault)"/><circle cx="81" cy="47" r="3.2" style="fill:var(--flow)"/><circle cx="112" cy="62" r="3.2" style="fill:var(--flow)"/><circle cx="143" cy="76" r="3.2" style="fill:var(--flow)"/><circle cx="174" cy="90" r="3.2" style="fill:var(--flow)"/><circle cx="205" cy="104" r="3.2" style="fill:var(--flow)"/><rect class="n ok" x="50" y="158" width="32" height="26" rx="6"/><text class="tk c" x="66" y="175">S1</text><rect class="n down" x="90" y="158" width="32" height="26" rx="6"/><text class="tk c" x="106" y="175">S2</text><rect class="n down" x="130" y="158" width="32" height="26" rx="6"/><text class="tk c" x="146" y="175">S3</text><rect class="n ok" x="170" y="158" width="32" height="26" rx="6"/><text class="tk c" x="186" y="175">S4</text><rect class="n down" x="210" y="158" width="32" height="26" rx="6"/><text class="tk c" x="226" y="175">S5</text><rect class="n ok" x="250" y="158" width="32" height="26" rx="6"/><text class="tk c" x="266" y="175">S6</text><rect class="n ok" x="290" y="158" width="32" height="26" rx="6"/><text class="tk c" x="306" y="175">M1</text><rect class="n ok" x="330" y="158" width="32" height="26" rx="6"/><text class="tk c" x="346" y="175">M2</text><rect class="n ok" x="370" y="158" width="32" height="26" rx="6"/><text class="tk c" x="386" y="175">M3</text></svg></div></div>
+  </section>
+
+  <section id="deadlock" data-nav="Why it stuck">
+    <h2>Recovery needed the very thing that was down</h2>
+    <ul class="rules">
+      <li><strong>The dependency:</strong> storage nodes need a metadata node to authorize their return. The metadata nodes were out too, for the same timeout reason.</li>
+      <li><strong>The way out:</strong> people, not the system. A manual timeout change, then a restart.</li>
+    </ul>
+    <p class="missing">Why the metadata nodes could not simply rejoin on their own: not stated. The source calls it a circular dependency.</p>
+    <p class="cue" data-l="Watch"><span>which way the arrow between the two groups points. It reverses at step 3.</span></p>
+    <figure class="fig stepper wide" id="step-b"><div class="stage fig-scroll"><svg viewBox="0 0 960 340" role="img" aria-label="Four-step diagram of the deadlock and its fix: raise timeout, restart metadata nodes, storage nodes rejoin"><g data-at="1"><rect class="n fault" x="340" y="10" width="280" height="52" rx="10"/><text class="t c" x="480" y="42">Handshake timeout: too low</text></g><g data-s="2"><rect class="n ok" x="340" y="10" width="280" height="52" rx="10"/><text class="t c" x="480" y="42">Handshake timeout: raised</text></g><rect class="bnd" x="40" y="86" width="370" height="206" rx="16"/><text class="tk" x="62" y="114">Storage nodes</text><rect class="bnd" x="550" y="86" width="370" height="206" rx="16"/><text class="tk" x="572" y="114">Metadata nodes</text><g data-at="1 2 3"><rect class="n gone" x="62" y="132" width="96" height="52" rx="10"/><text class="tm c" x="110.0" y="163.0">S1</text></g><g data-s="4"><rect class="n ok" x="62" y="132" width="96" height="52" rx="10"/><text class="tm c" x="110.0" y="163.0">S1</text></g><g data-at="1 2 3"><rect class="n gone" x="174" y="132" width="96" height="52" rx="10"/><text class="tm c" x="222.0" y="163.0">S2</text></g><g data-s="4"><rect class="n ok" x="174" y="132" width="96" height="52" rx="10"/><text class="tm c" x="222.0" y="163.0">S2</text></g><g data-at="1 2 3"><rect class="n gone" x="286" y="132" width="96" height="52" rx="10"/><text class="tm c" x="334.0" y="163.0">S3</text></g><g data-s="4"><rect class="n ok" x="286" y="132" width="96" height="52" rx="10"/><text class="tm c" x="334.0" y="163.0">S3</text></g><g data-at="1 2 3"><rect class="n gone" x="62" y="208" width="96" height="52" rx="10"/><text class="tm c" x="110.0" y="239.0">S4</text></g><g data-s="4"><rect class="n ok" x="62" y="208" width="96" height="52" rx="10"/><text class="tm c" x="110.0" y="239.0">S4</text></g><g data-at="1 2 3"><rect class="n gone" x="174" y="208" width="96" height="52" rx="10"/><text class="tm c" x="222.0" y="239.0">S5</text></g><g data-s="4"><rect class="n ok" x="174" y="208" width="96" height="52" rx="10"/><text class="tm c" x="222.0" y="239.0">S5</text></g><g data-at="1 2 3"><rect class="n gone" x="286" y="208" width="96" height="52" rx="10"/><text class="tm c" x="334.0" y="239.0">S6</text></g><g data-s="4"><rect class="n ok" x="286" y="208" width="96" height="52" rx="10"/><text class="tm c" x="334.0" y="239.0">S6</text></g><g data-at="1 2"><rect class="n gone" x="572" y="170" width="96" height="52" rx="10"/><text class="tm c" x="620.0" y="201.0">M1</text></g><g data-s="3"><rect class="n ok" x="572" y="170" width="96" height="52" rx="10"/><text class="tm c" x="620.0" y="201.0">M1</text></g><g data-at="1 2"><rect class="n gone" x="684" y="170" width="96" height="52" rx="10"/><text class="tm c" x="732.0" y="201.0">M2</text></g><g data-s="3"><rect class="n ok" x="684" y="170" width="96" height="52" rx="10"/><text class="tm c" x="732.0" y="201.0">M2</text></g><g ><rect class="n gone" x="796" y="170" width="96" height="52" rx="10"/><text class="tm c" x="844.0" y="201.0">M3</text></g><g data-at="1 2"><path class="e fault dash" d="M414 196H546"/><text class="ts c" x="480" y="180">needs OK to rejoin</text></g><g data-at="3"><path class="e flow dash" d="M546 196H414"/><text class="ts c" x="480" y="180">can authorize now</text></g><g data-at="4"><path class="e ok" d="M546 196H414"/><text class="ts c" x="480" y="180">authorized</text></g><text data-at="1" class="t tf" x="40" y="326">Stuck. No metadata node is left to authorize the storage nodes.</text><text data-at="2" class="t tw" x="40" y="326">Engineers raise the handshake timeout by hand.</text><text data-at="3" class="t tw" x="40" y="326">They restart a subset of the metadata nodes.</text><text data-at="4" class="t tg" x="40" y="326">Storage nodes rejoin. The service recovers.</text></svg></div>
+<ol class="cap"><li><strong>Deadlock: storage waits on metadata, and metadata is gone.</strong><span>Storage nodes cannot rejoin without a metadata node's authorization. The metadata nodes had left because of the same timeout problem.</span></li><li><strong>First, raise the timeout.</strong><span>Engineers manually increased the handshake timeout values.</span></li><li><strong>Then restart some metadata nodes.</strong><span>A subset of metadata nodes was restarted so they could authorize storage nodes to rejoin.</span></li><li><strong>Storage nodes rejoin.</strong><span>With authorization available, storage nodes came back online and the service recovered.</span></li></ol><figcaption><b>Breaking the deadlock.</b> Order and actions are from the postmortem. Which metadata nodes were restarted is not stated, so two of three is illustrative.</figcaption></figure>
+  </section>
+
+  <section id="timeline" data-nav="Timeline">
+    <h2>Two hours fully down, two more hours of errors</h2>
+    <p class="cue" data-l="Watch"><span>how long each thing stayed broken. Red is the outage, amber is the tail.</span></p>
+    <figure class="fig wide">
+      <div class="fig-scroll"><svg viewBox="0 0 960 300" role="img" aria-label="Timeline in PDT. Power lost before 9:16 PM. All API calls unavailable 9:16 to 11:16 PM. CreateDomain and DeleteDomain errors elevated until 1:30 AM."><path class="rail" d="M60 246V256"/><text class="tk c" x="60" y="272">9 PM</text><path class="rail" d="M237 246V256"/><text class="tk c" x="237" y="272">10 PM</text><path class="rail" d="M414 246V256"/><text class="tk c" x="414" y="272">11 PM</text><path class="rail" d="M591 246V256"/><text class="tk c" x="591" y="272">12 AM</text><path class="rail" d="M767 246V256"/><text class="tk c" x="767" y="272">1 AM</text><path class="rail" d="M60 246H900"/><path class="bnd" d="M107 30V246"/><text class="tm c" x="107" y="292" style="font-weight:700;fill:var(--ink)">9:16 PM</text><path class="bnd" d="M461 30V246"/><text class="tm c" x="461" y="292" style="font-weight:700;fill:var(--ink)">11:16 PM</text><path class="bnd" d="M856 30V246"/><text class="tm c" x="856" y="292" style="font-weight:700;fill:var(--ink)">1:30 AM</text><path class="e fault" d="M101 22H60"/><text class="ts tf" x="115" y="26">Power lost on several storage nodes (time not stated)</text><text class="tk" x="107" y="62">All API calls</text><rect class="n fault" x="107" y="70" width="354" height="30" rx="6"/><text class="t c" x="284" y="91">Unavailable*</text><path class="dim k" d="M107 116H461M107 111V121M461 111V121"/><text class="tm c" x="284" y="134">2 h</text><text class="tk" x="107" y="168">CreateDomain and DeleteDomain</text><rect class="n fault" x="107" y="176" width="354" height="30" rx="6"/><text class="t c" x="284" y="197">Errors</text><rect class="n warn" x="461" y="176" width="395" height="30" rx="6"/><text class="t c" x="658" y="197">Elevated errors, throttled</text><path class="dim" d="M461 222H856M461 217V227M856 217V227"/><text class="tm c" x="658" y="240">2 h 14 min</text></svg></div>
+      <figcaption><b>Timeline, PDT.</b> Scope: SimpleDB in the US East region. *Except a fraction of eventually consistent reads. CreateDomain and DeleteDomain were throttled until full recovery.</figcaption>
+    </figure>
+    <p><span class="missing">How the incident was detected: not described in the source.</span> <span class="missing">Whether any data was lost: not stated in the source.</span></p>
+  </section>
+
+  <section id="fixes" data-nav="What changes">
+    <h2>Two action items, both aimed at the collapse</h2>
+    <div class="wide"><div class="ba"><div class="row"><h4>Lock service handshake timeout</h4><div class="cell before"><small>Before</small><svg viewBox="0 0 260 74" role="img" aria-label="Reply time bar against a timeout marker; illustrative"><text class="tk" x="0" y="12">Reply time</text><rect class="n flow" x="0" y="20" width="150" height="18" rx="5"/><path class="dim k" d="M96 14V46" style="stroke:var(--fault)"/><text class="tm" x="96" y="62" style="fill:var(--fault)" text-anchor="end">timeout</text></svg><p>Too short. A slow reply from a busy lock service counted as a miss.</p></div><div class="cell after"><small>Action item</small><svg viewBox="0 0 260 74" role="img" aria-label="Reply time bar against a timeout marker; illustrative"><text class="tk" x="0" y="12">Reply time</text><rect class="n flow" x="0" y="20" width="150" height="18" rx="5"/><path class="dim k" d="M200 14V46" style="stroke:var(--ok)"/><text class="tm" x="200" y="62" style="fill:var(--ok)" text-anchor="start">timeout</text></svg><p>Set a longer timeout.</p></div></div><div class="row"><h4>Self-removal after timeouts</h4><div class="cell before"><small>Before</small><svg viewBox="0 0 260 74" role="img" aria-label="Three missed handshakes then the node leaves; illustrative"><rect class="n warn" x="0" y="14" width="28" height="28" rx="6"/><path class="x" d="M9 23l10 10M19 23l-10 10" style="stroke:var(--warn)"/><rect class="n warn" x="34" y="14" width="28" height="28" rx="6"/><path class="x" d="M43 23l10 10M53 23l-10 10" style="stroke:var(--warn)"/><rect class="n warn" x="68" y="14" width="28" height="28" rx="6"/><path class="x" d="M77 23l10 10M87 23l-10 10" style="stroke:var(--warn)"/><path class="e fault" d="M112 28H150"/><rect class="n gone" x="156" y="12" width="74" height="32" rx="8"/><text class="tm c" x="193" y="33">leaves</text><text class="tk" x="0" y="66">3 missed handshakes</text></svg><p>Multiple timeouts and the node exits the cluster.</p></div><div class="cell after"><small>Action item</small><svg viewBox="0 0 260 74" role="img" aria-label="Three missed handshakes then the node stays; illustrative"><rect class="n warn" x="0" y="14" width="28" height="28" rx="6"/><path class="x" d="M9 23l10 10M19 23l-10 10" style="stroke:var(--warn)"/><rect class="n warn" x="34" y="14" width="28" height="28" rx="6"/><path class="x" d="M43 23l10 10M53 23l-10 10" style="stroke:var(--warn)"/><rect class="n warn" x="68" y="14" width="28" height="28" rx="6"/><path class="x" d="M77 23l10 10M87 23l-10 10" style="stroke:var(--warn)"/><path class="e ok" d="M112 28H150"/><rect class="n ok" x="156" y="12" width="74" height="32" rx="8"/><text class="tm c" x="193" y="33">stays</text><text class="tk" x="0" y="66">3 missed handshakes</text></svg><p>Revise the behavior so nodes do not exit immediately after multiple handshake timeouts.</p></div></div></div></div>
+    <p class="aside">Bars are illustrative. The postmortem gives no timeout values, and does not say the items were completed.</p>
+    <p class="lede">Where the action items cut the chain:</p>
+    <ol class="recap wide"><li data-k="fault"><b>Trigger</b>Several storage nodes lose power at once, in one data center.</li><li data-k="warn"><b>Amplifier</b>The lock service is swamped de-registering them. Its replies slow down.</li><li data-k="fault"><b>Collapse</b>The handshake timeout is too low. Nodes miss handshakes, remove themselves, and the API returns 500.<span class="fix">Action: set a longer timeout</span><span class="fix">Action: no immediate exit after timeouts</span></li><li data-k="fault"><b>Stuck</b>Storage nodes need a metadata node's OK to rejoin. The metadata nodes are gone too.<span class="fix none">No action item stated for this link</span></li><li data-k="ok"><b>Fix</b>Engineers raise the timeout and restart some metadata nodes. Storage nodes rejoin.</li></ol>
+  </section>
+
+  <section id="take" data-nav="Takeaways">
+    <h2>What to carry away</h2>
+    <ol class="take">
+      <li>Recovery logic is production code. A timeout and a self-removal rule set how big this failure got.</li>
+      <li>Leaving the cluster looks safe from inside one node. Across a cluster, it can empty it.</li>
+      <li>Check that your restart path does not depend on the thing that is down. The source lists no action item for that link.</li>
+    </ol>
+    <p class="aside note"><strong>Our reading.</strong> The source lists action items but states no lessons.</p>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li><a href="https://aws.amazon.com/message/65649/">Amazon SimpleDB US East Region Disruption on June 13 (AWS)</a></li>
+      <li><a href="https://postmortems.app/postmortem/00b7f759-21f8-4767-8803-f09d863005cd">Summary on postmortems.app</a></li>
+    </ul>
+    <p class="aside">Cards tagged "general" and the toy model are this page's background, not the postmortem's.</p>
+  </section>
+</main>
+<script>
+{{RUNTIME_JS}}
+</script>
+<script>
+(function(){
+  var root=document.getElementById('sim');if(!root)return;
+  var NS='http://www.w3.org/2000/svg',$=function(i){return document.getElementById(i)};
+  var NAMES=['S1','S2','S3','S4','S5','S6','M1','M2','M3'],JIT=[.9,1,1.1,.95,1.05,1,.92,1.08,1];
+  var BASE=100,PER=60,ADD=4,DRAIN=2,CAP=14,MISS=3,MAXT=24,TICK=600;
+  var slider=$('tin'),tv=$('tv'),st=$('st'),bcut=$('bcut'),bfix=$('bfix'),brst=$('brst');
+  var S,timer;
+  function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+  function fresh(){return{tick:0,backlog:0,fixed:false,started:false,hist:[],nodes:NAMES.map(function(n,i){return{n:n,st:'up',miss:0,j:JIT[i]}})}}
+  var tiles=[];
+  (function build(){
+    var g=$('g-nodes');
+    NAMES.forEach(function(n,i){
+      var meta=n[0]==='M',c=meta?i-6:i%3,r=meta?0:Math.floor(i/3);
+      var x=616+c*108,y=meta?196:52+r*62,t={};
+      t.g=el('g',{},g);t.r=el('rect',{x:x,y:y,width:96,height:50,rx:10,class:'n ok'},t.g);
+      el('text',{x:x+48,y:y+22,class:'tm c'},t.g).textContent=n;
+      t.s=el('text',{x:x+48,y:y+40,class:'tk c'},t.g);
+      t.x=el('path',{d:'M'+(x+39)+' '+(y+13)+'l18 18M'+(x+57)+' '+(y+13)+'l-18 18',class:'x',style:'display:none'},t.g);
+      tiles.push(t);
+    });
+  })();
+  var Y=function(ms){return 236-Math.min(ms,1000)/1000*212},X=function(t){return 76+t*(480/(Math.max(12,S.hist.length)-1))};
+  function draw(){
+    var T=+slider.value;tv.textContent=T;$('rt').textContent=BASE+PER*S.backlog;$('bk').textContent=S.backlog;
+    var lo=Y(T*1.08),hi=Y(T*.9);
+    $('g-band').innerHTML='<rect x="70" y="'+lo+'" width="490" height="'+(hi-lo)+'" fill="var(--sunk)"/>';
+    $('g-timeout').innerHTML='<path d="M70 '+Y(T)+'H560" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>'+
+      '<text class="t" x="556" y="'+(Y(T)-8)+'" text-anchor="end">timeout</text>';
+    var g=$('g-lat');g.innerHTML='';
+    if(S.hist.length){
+      var pts=S.hist.map(function(v,i){return X(i)+','+Y(v)}).join(' ');
+      el('polyline',{points:pts,fill:'none',stroke:'var(--flow)','stroke-width':2.2,'stroke-linejoin':'round'},g);
+      S.hist.forEach(function(v,i){el('circle',{cx:X(i),cy:Y(v),r:4,fill:v>T*.9?'var(--fault)':'var(--flow)'},g)});
+    }
+    S.nodes.forEach(function(n,i){
+      var t=tiles[i],cls='ok',sub='ok';
+      if(n.st==='down'){cls='down';sub='no power'}
+      else if(n.st==='left'){cls='gone';sub='left'}
+      else if(n.miss>0){cls='warn';sub='missed x'+n.miss}
+      t.r.setAttribute('class','n '+cls);t.s.textContent=sub;
+    });
+  }
+  function up(p){return S.nodes.filter(function(n){return n.st==='up'&&n.n[0]===p}).length}
+  function say(cls,msg){st.className='status '+cls;st.textContent=msg}
+  function settled(){
+    return S.backlog===0&&S.nodes.every(function(n){return n.miss===0})&&
+      !(up('M')>0&&S.nodes.some(function(n){return n.st==='left'&&n.n[0]==='S'}));
+  }
+  function tick(){
+    var T=+slider.value,lat=BASE+PER*S.backlog,dep=0;S.hist.push(lat);
+    S.nodes.forEach(function(n){
+      if(n.st!=='up')return;
+      if(lat>T*n.j){n.miss++;if(n.miss>=MISS){n.st='left';n.miss=0;dep++}}else n.miss=0;
+    });
+    if(up('M')>0){var l=S.nodes.filter(function(n){return n.st==='left'&&n.n[0]==='S'})[0];if(l){l.st='up';l.miss=0}}
+    S.backlog=Math.max(0,Math.min(CAP,S.backlog-DRAIN+dep*ADD));S.tick++;
+    draw();report();
+    if(S.tick>=MAXT||settled()){clearInterval(timer);timer=null;finish()}
+  }
+  function report(){
+    var n=up('S')+up('M');
+    say(n<6?'mid':'','Round '+S.tick+': '+n+' of 9 nodes serving. Reply time '+(BASE+PER*S.backlog)+' ms.');
+  }
+  function finish(){
+    var T=+slider.value,left=S.nodes.filter(function(n){return n.st==='left'}).length,peak=Math.max.apply(null,S.hist);
+    bcut.disabled=false;
+    if(up('M')===0){
+      say('bad','Outage. Every metadata node left, so no storage node can rejoin. This is the deadlock.');bfix.disabled=S.fixed;
+    }else if(S.fixed){
+      say('good','Recovered. Metadata nodes authorized the rest to rejoin. The 3 nodes without power stay down in this model.');bfix.disabled=true;
+    }else if(!left){
+      say('good','Rode it out. Peak reply time was '+peak+' ms and no node reached '+MISS+' misses in a row.');
+    }else{
+      say('mid','Partial: '+left+' nodes left, then rejoined or are rejoining through the metadata nodes that stayed.');
+    }
+  }
+  function reset(){clearInterval(timer);timer=null;S=fresh();bcut.disabled=false;bfix.disabled=true;draw();say('','Idle. Pick a timeout, then cut power.')}
+  bcut.addEventListener('click',function(){
+    reset();[1,2,4].forEach(function(i){S.nodes[i].st='down'});S.backlog=Math.min(CAP,3*ADD);
+    bcut.disabled=true;draw();timer=setInterval(tick,TICK);
+  });
+  bfix.addEventListener('click',function(){
+    slider.value=1000;S.fixed=true;S.nodes.forEach(function(n){if(n.n==='M1'||n.n==='M2'){n.st='up';n.miss=0}});
+    bfix.disabled=true;bcut.disabled=true;S.tick=Math.min(S.tick,MAXT-12);draw();
+    clearInterval(timer);timer=setInterval(tick,TICK);
+  });
+  brst.addEventListener('click',reset);
+  slider.addEventListener('input',function(){if(!timer&&!S.started)draw();else draw()});
+  reset();
+})();
+
+</script>
+</body>
+</html>

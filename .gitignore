@@ -1,0 +1,10 @@
+# local scratch and logs written by tooling
+tmp/
+**/tmp/
+
+# python bytecode
+__pycache__/
+
+# built example pages; the .src.html is the source, rebuild with reference/build.py
+ape-explain/reference/examples/*.html
+!ape-explain/reference/examples/*.src.html

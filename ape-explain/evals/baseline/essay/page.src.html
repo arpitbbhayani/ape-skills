@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spolsky: a from-scratch rewrite discards years of bug fixes and hands competitors two or three years</title>
+<meta name="description" content="For a manager asked to approve a rewrite. Joel Spolsky's April 2000 essay argues that the unexplained clutter in old code is bug fixes, and that each kind of real problem with old code has a cheaper remedy. He allows no exception for a whole program. His support is three company stories and his own experience, with no data.">
+<meta name="ape-type" content="article">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Article explainer · Joel Spolsky, "Things You Should Never Do, Part I" · April 2000</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>Spolsky: a from-scratch rewrite discards years of bug fixes and hands competitors two or three years</h1>
+    <p class="dek">For a manager asked to approve a rewrite. Joel Spolsky's April 2000 essay argues that the unexplained clutter in old code is bug fixes, and that each kind of real problem with old code has a cheaper remedy. He allows no exception for a whole program. His support is three company stories and his own experience, with no data.</p>
+  </header>
+
+  <section id="claim" data-nav="The claim">
+    <h2>He calls the rewrite the worst strategic mistake a software company can make</h2>
+    <p>The essay starts from one observation. Netscape 6.0 is entering its first public beta, there was never a version 5.0, and the last major release, 4.0, came out almost three years earlier. Spolsky says Netscape watched its market share plummet in that gap, and that the gap was a choice: the company decided to rewrite its browser from scratch. He calls that the single worst strategic mistake any software company can make. He gives no market-share figures.</p>
+    <p>He names two more companies. Borland, he says, made the mistake twice: it bought Arago (a product the essay does not explain) and tried to turn it into dBase for Windows, which took so long that Microsoft Access "ate their lunch", then rewrote its spreadsheet, Quattro Pro, and astonished people with how few features it had. Microsoft, he says, almost made it: it tried to rewrite Word for Windows in a project called Pyramid, which was shut down and thrown away.</p>
+    <p>The Microsoft story carries the distinction that matters most to an approver. Microsoft never stopped working on the old code base, so it still had something to ship, and Spolsky calls the result a financial disaster and not a strategic one. Read with his later line that a company without shippable code might as well close for the duration, the strategic damage comes from having nothing new to ship while the rewrite runs. That reading is mine; he does not state it as a rule.</p>
+    <p class="aside note">The essay was written as the Netscape beta began. What happened to Netscape 6.0 afterwards is not in it, and this page does not add it.</p>
+  </section>
+
+  <section id="why" data-nav="Why teams ask">
+    <h2>Old code looks like a mess because reading code is harder than writing it</h2>
+    <p>Spolsky explains the wish to rewrite as perception, not quality. Programmers, he says, are architects at heart who would sooner bulldoze a site than renovate it. They always want to throw the code away, he says, because they think it is a mess, and he thinks they are probably wrong. The belief comes from what he calls a fundamental law of programming.</p>
+    <blockquote class="pull">It’s harder to read code than to write it.<cite>Joel Spolsky</cite></blockquote>
+    <p>His everyday example: everybody on a team has their own function for splitting strings, because writing one is easier and more fun than working out how the old one works. As a corollary, he says, almost any programmer will call the code they work on a big hairy mess and want to start over. If he is right, the request on a manager's desk says little about this code base, since engineers would make it about almost any. The sweep of "always" and "almost any" is his and comes with no evidence.</p>
+  </section>
+
+  <section id="fixes" data-nav="What the mess is">
+    <h2>The unexplained lines are bug fixes that each took weeks of real use to find</h2>
+    <p>He takes the complaint at face value: a two-page function that only displays a window, full of calls nobody can explain. His answer is that the unexplained lines are bug fixes. One handles installing on a computer without Internet Explorer, one handles low memory, one handles a user pulling a floppy disk out mid-operation, and one library call he admits is ugly keeps the code working on old versions of Windows 95. He names no code base, so read this as an illustration.</p>
+    <p>The economics of those lines are the core of the essay. Each bug, he says, took weeks of real-world use to surface and perhaps a couple of days to reproduce and fix, and the fix may be one line or a couple of characters. The code is small and the knowledge behind it is expensive. A rewrite throws that knowledge away.</p>
+    <p>This is also his reply to the idea that new code is better, which he calls absurd. Old code has been used and tested, and lots of its bugs have been found and fixed. "There's nothing wrong with it," he writes, and it does not acquire bugs by sitting on a hard drive. His example of the opposite belief is Borland's founder, Philippe Kahn, who he says bragged in the press that Quattro Pro would beat Excel because it was written from scratch.</p>
+  </section>
+
+  <section id="cost" data-nav="The cost">
+    <h2>He lists what a rewrite throws away: knowledge, market lead, the ability to respond, and money</h2>
+    <p>These are his assertions, in his order; the labels are mine. Three are put in years and none carries a cost.</p>
+    <ul>
+      <li><strong>Knowledge.</strong> All the collected bug fixes, which he sums up as years of programming work.</li>
+      <li><strong>Market leadership.</strong> He says you give competitors a gift of two or three years.</li>
+      <li><strong>The ability to respond.</strong> You ship the old version for several years and cannot make strategic changes or add features the market demands, because the new code is not shippable. He says you might as well close for the duration.</li>
+      <li><strong>Money.</strong> You pay, in his words, an outlandish amount to write code that already exists.</li>
+    </ul>
+  </section>
+
+  <section id="instead" data-nav="The alternative">
+    <h2>Each of the three complaints about old code has a fix short of a rewrite</h2>
+    <p>He grants that the consensus held the old Netscape code to be really bad, then notes it worked on a great many real computers. When programmers call their code a mess, he says, three kinds of thing are wrong with it, and none needs a fresh start.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>The complaint</th><th>His example</th><th>His remedy</th><th>What backs it</th></tr></thead><tbody>
+<tr><td>The architecture is wrong</td><td>Networking code that pops up its own dialog boxes, which belongs in the UI code.</td><td>Move code, refactor and change interfaces, one problem at a time. One programmer working carefully can check in the changes all at once, so nobody else is disrupted.</td><td>Juno, a project he worked on: several months of moving code, cleaning up, and creating base classes and sharp interfaces between modules, on the existing code base. He says it introduced no new bugs.</td></tr>
+<tr><td>It is slow</td><td>Netscape's rendering code, which he says was rumoured to be slow.</td><td>Optimise or rewrite the small part that is slow, not the whole product.</td><td>A rule of thumb he states without measurement: 1% of the work gets 99% of the gain.</td></tr>
+<tr><td>It is ugly</td><td>Half the functions starting with "_" and half with "m_" after a naming convention changed midway.</td><td>A mechanical cleanup. He says an editor macro does it in five minutes.</td><td>His experience on unnamed projects.</td></tr>
+    </tbody></table></div>
+    <p>The second row sets the scope. Spolsky allows rewriting a slow component. His target is discarding the whole program.</p>
+  </section>
+
+  <section id="again" data-nav="Second attempt">
+    <h2>He sees no reason the second attempt goes better, and limits the rule himself</h2>
+    <p>Spolsky says there is absolutely no reason to believe a team will do better than it did the first time. His first reason is that the team that wrote version one has probably moved on, so there is no added experience. He expects the new team to repeat most of the old mistakes and add problems the original never had. This is reasoning, with no example attached.</p>
+    <p>He also calls the old mantra "build one to throw away", which he neither attributes nor explains, dangerous for large commercial applications, and here he sets the boundary of his own rule. When writing code experimentally, ripping up the function you wrote last week for a better algorithm is fine. Refactoring a class is fine. Throwing away the whole program is what he calls a dangerous folly.</p>
+  </section>
+
+  <section id="support" data-nav="Support">
+    <h2>The support is his own account of events, not data</h2>
+    <p>Every case is told in his own words, without dates, costs or a cited source. The three remedies and what backs each are in the table above; the rest of the argument rests on this.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Claim</th><th>What backs it in the essay</th></tr></thead><tbody>
+<tr><td>Netscape's rewrite caused its decline</td><td>The release gap he states (4.0, no 5.0, 6.0 in beta almost three years later) and the word "plummeted". No share numbers. Other causes are not considered.</td></tr>
+<tr><td>Borland made the same mistake twice, and Microsoft almost did</td><td>His summary of the dBase for Windows, Quattro Pro and Pyramid projects. No dates, budgets or sources.</td></tr>
+<tr><td>The unexplained lines in old code are bug fixes</td><td>One illustrative function. No code base is named or measured.</td></tr>
+<tr><td>A rewrite gives competitors two or three years</td><td>His estimate. It matches the Netscape gap he cites, which is one case.</td></tr>
+<tr><td>A new team will not do better</td><td>Reasoning. Team turnover is his first reason, qualified with "probably".</td></tr>
+    </tbody></table></div>
+    <h3>What the essay does not address</h3>
+    <p class="missing">When a whole-program rewrite is justified: never, by the title and the text. He states no exception and no test for one.</p>
+    <p class="missing">Cases where the platform, language or a dependency is the problem, not the code: not stated.</p>
+    <p class="missing">What the incremental path costs: not stated beyond "several months" on Juno.</p>
+    <p class="missing">Rewrites that succeeded: none mentioned. Every rewrite he names went badly.</p>
+    <p class="missing">Whether a Part II exists and what it adds: not stated on the page, and not read for this explainer.</p>
+    <p class="missing">Replacing a product piece by piece until none of the old code remains: not stated. He allows rewriting a small slow part and forbids the whole.</p>
+  </section>
+
+  <section id="ask" data-nav="What to ask">
+    <h2>His reasons turn into five questions for a rewrite proposal</h2>
+    <p class="aside note">This section is my restatement of the essay for this reader. Spolsky gives no checklist, and he does not say that any answer makes a whole-program rewrite acceptable.</p>
+    <ul>
+      <li><strong>Which of his three kinds of problem does it cite?</strong> Architecture, speed, ugliness, or several. He argues each has a targeted fix, so the proposal should say why that fix will not work here.</li>
+      <li><strong>What ships while the rewrite is under way?</strong> In his account Microsoft's rewrite was only a financial disaster because work on the old code never stopped.</li>
+      <li><strong>Where do the old bug fixes go?</strong> He says each took weeks of real-world use to find, and a rewrite throws them away.</li>
+      <li><strong>Who on the new effort built the original?</strong> His first reason a second attempt is no better is that the original team is probably gone.</li>
+      <li><strong>Is this the whole program, or a part?</strong> He accepts ripping up a function in experimental code, refactoring a class and rewriting a slow component.</li>
+    </ul>
+    <p>The essay's own answer to a whole-program rewrite is no, without conditions, argued from stories without numbers. The questions do not soften that. They show whether a proposal has engaged with his reasons, or rests only on "the code is a mess", which he expects from almost any programmer about almost any code.</p>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources"><li><a href="https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/">Joel Spolsky, "Things You Should Never Do, Part I", Joel on Software, April 6, 2000</a>. The page also carries the date December 5, 2016, whose meaning it does not state. Summarised in my own words from the full text; quoted phrases are his. Nothing was added from outside the essay.</li></ul>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

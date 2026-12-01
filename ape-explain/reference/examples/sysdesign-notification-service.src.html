@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keep marketing blasts from delaying password resets</title>
+<meta name="description" content="One service takes events from internal services and sends push, email and SMS. The proposal: priority lanes in Kafka, a Postgres ledger that claims each send once, and a thin sender per channel.">
+<meta name="ape-type" content="sysdesign">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>System design · Notification service · Consumer app, draft proposal</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+  <header class="head">
+    <h1>Keep marketing blasts from delaying password resets</h1>
+    <p class="dek">One service takes events from internal services and sends push, email and SMS. The proposal: priority lanes in Kafka, a Postgres ledger that claims each send once, and a thin sender per channel.</p>
+    <dl class="docmeta">
+      <div><dt>Status</dt><dd><span class="chip" data-s="draft">Draft</span></dd></div>
+      <div><dt>Authors</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Reviewers</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Last updated</dt><dd>2026-12-01</dd></div>
+      <div><dt>Decision needed by</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>On-call owner</dt><dd><span class="tbd">TBD: undecided</span></dd></div>
+    </dl>
+    <div class="facts">
+      <div class="fact"><b>30M</b><span>Monthly users (given)</span></div>
+      <div class="fact"><b class="w">5k / s</b><span>Peak notifications. A guess; nobody has measured it</span></div>
+      <div class="fact"><b>5 people, 6 months</b><span>Team and time (given)</span></div>
+    </div>
+  </header>
+
+  <section id="summary" data-nav="Summary">
+    <div class="tldr wide">
+      <div><b>Problem</b><p>Internal services need one place to send push, email and SMS to about 30M monthly users. It must not send twice, must put urgent messages first, and must keep a record of what went out.</p></div>
+      <div><b>Proposal</b><p>Three Kafka priority lanes, a planner that claims each send in a Postgres ledger, and one sender per channel with retries and email failover.</p></div>
+      <div><b>Ask</b><p>Approve the shape. Then decide templating, SMS cost caps and who is on call. Measure the real peak before sizing anything.</p></div>
+    </div>
+    <div class="decision wide">
+      <b>Decision (proposed, not accepted)</b>
+      <p class="s">Build on the Kafka and Postgres we already run, with strict priority lanes and a claim-before-send ledger.</p>
+      <ul>
+        <li>Both systems are already run, so the six months go to the service, not to new infrastructure.</li>
+        <li>A separate lane per priority means a blast cannot sit in front of a password reset.</li>
+        <li>Claiming in Postgres before calling a provider is the one place duplicates are stopped, and the same rows are the audit trail.</li>
+      </ul>
+      <p class="revisit"><b>Revisit if</b>the measured peak is far above 5k a second, or Postgres cannot take the ledger write rate in a load test.</p>
+    </div>
+  </section>
+
+  <section id="requirements" data-nav="Requirements">
+    <h2>Most requirements are given; the numbers that size them are not</h2>
+    <p>The notes state the needs clearly but give almost no targets. The table keeps what was given apart from what is a guess and what is missing, so a reviewer can see which parts of the design rest on solid ground.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Requirement</th><th>Status</th><th>What is known</th></tr></thead>
+      <tbody>
+        <tr><td>Channels</td><td>Given</td><td>Push, email, SMS. Providers are named only for email (two of them). Push and SMS providers: <span class="tbd">TBD</span></td></tr>
+        <tr><td>Senders of events</td><td>Given</td><td>Other internal services: order shipped, password reset, marketing blasts. Full event list: <span class="tbd">TBD</span></td></tr>
+        <tr><td>Scale</td><td>Given, with a guess</td><td>30M monthly users. Peak of 5k notifications a second <span class="model">assumption</span> that nobody has measured.</td></tr>
+        <tr><td>No duplicate sends</td><td>Given</td><td>Achievable up to one crash window. See the section on duplicates.</td></tr>
+        <tr><td>Priority</td><td>Given</td><td>Password reset ahead of marketing. Three levels is a proposal <span class="model">proposed target</span></td></tr>
+        <tr><td>Preferences and quiet hours</td><td>Given</td><td>Where preferences, contact details and user time zones live: <span class="tbd">TBD</span></td></tr>
+        <tr><td>Retries with backoff</td><td>Given</td><td>Attempt limit, delays and expiry per event type: <span class="tbd">TBD</span></td></tr>
+        <tr><td>Email failover</td><td>Given</td><td>Two providers. Which is primary: <span class="tbd">TBD</span>. Failover for push and SMS was not asked for.</td></tr>
+        <tr><td>Audit trail</td><td>Given</td><td>Fields are proposed below. Retention: <span class="tbd">TBD</span></td></tr>
+        <tr><td>Delivery time and availability targets</td><td>Not stated</td><td>Reset delivery time: <span class="tbd">TBD</span> Availability: <span class="tbd">TBD</span></td></tr>
+        <tr><td>Constraints</td><td>Given</td><td>Team of five, six months, Kafka and Postgres on AWS.</td></tr>
+      </tbody></table></div>
+    <div class="goals wide">
+      <div class="g"><h3>Goals</h3><ul><li>Send each event at most once per channel, urgent first.</li><li>Respect preferences and quiet hours.</li><li>Keep an audit record of every send.</li></ul></div>
+      <div class="ng"><h3>Non-goals, by the notes</h3><ul><li>An in-app inbox, so no per-user history for display.</li><li>A/B testing of content, so no experiment assignment.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="numbers" data-nav="Back of envelope">
+    <h2>A full-base blast, not the peak rate, decides how long the queue gets</h2>
+    <p>Only two numbers were given, and one is a guess. The arithmetic below uses them with every input tagged, and shows what changes if the guess is off by half or by double. Results are estimates, not forecasts.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Quantity</th><th>Arithmetic</th><th>Result</th><th>Inputs</th></tr></thead>
+      <tbody>
+        <tr><td>Blast to every user, one channel, at the guessed peak</td><td>30,000,000 / 5,000 per s = 6,000 s</td><td>100 min</td><td>30M given. 5k a second <span class="model">assumption</span>. Everyone receives it <span class="model">assumption</span></td></tr>
+        <tr><td>Same blast if the peak is half or double</td><td>30,000,000 / 2,500 = 12,000 s. 30,000,000 / 10,000 = 3,000 s</td><td>200 min or 50 min</td><td>Sensitivity on the guess <span class="model">assumption</span></td></tr>
+        <tr><td>Same blast if bulk is held to 1,000 a second</td><td>30,000,000 / 1,000 = 30,000 s</td><td>about 8.3 h</td><td>1,000 a second is a what-if, not a proposal</td></tr>
+        <tr><td>Ledger writes at the guessed peak</td><td>5,000 per s x 2 to 4 writes</td><td>10,000 to 20,000 a second</td><td>2 to 4 writes per notification follows from this design <span class="model">assumption</span></td></tr>
+        <tr><td>Sanity bound on the peak</td><td>5,000 x 86,400 s = 432,000,000 a day. 432M / 30M users</td><td>14.4 per user per day</td><td>Holding the peak all day would mean this. So the peak must be short bursts, or the guess is high.</td></tr>
+      </tbody></table></div>
+    <p>Two results matter. A blast to the whole base occupies the system for between 50 and 200 minutes at the guessed rates, long enough that a password reset arriving in the middle would wait the whole time in a single queue. That is why priority is a structural requirement here and not a tuning detail. The second is the ledger write rate, 10,000 to 20,000 a second at the guessed peak. Whether one Postgres instance sustains it is <span class="tbd">TBD: load test</span>, and it is the first thing to test because the whole design leans on that ledger.</p>
+  </section>
+
+  <section id="architecture" data-nav="Architecture">
+    <h2>Two Kafka hops and a Postgres ledger keep slow channels and blasts apart</h2>
+    <p>The figure shows deployable parts, at one level. Parts new in this proposal are tinted; Kafka, Postgres and the providers exist already or sit outside the service.</p>
+    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 630" role="img" aria-label="Architecture at one level. Producers send events to an ingest API, which adds them to a three-lane Kafka intake topic. A planner polls the lanes in priority order, claims the send in Postgres and routes it to per-channel Kafka send lanes. Senders poll those lanes and call the push, email and SMS provider clouds, which reach the recipient. A scheduler reads due rows from Postgres and re-appends retries and deferred sends to the intake lanes."><text class="t c" x="70" y="34">producer</text><text class="ts c" x="70" y="52">who sends</text><text class="t c" x="200" y="34">ingest</text><text class="ts c" x="200" y="52">only door in</text><text class="t c" x="345" y="34">intake</text><text class="ts c" x="345" y="52">by priority</text><text class="t c" x="500" y="34">planner</text><text class="ts c" x="500" y="52">decides, renders</text><text class="t c" x="665" y="34">ledger</text><text class="ts c" x="665" y="52">what remains</text><text class="t c" x="830" y="34">scheduler</text><text class="ts c" x="830" y="52">retries, deferred</text><rect class="n" x="22" y="120" width="96" height="60" rx="12"/><text class="t c" x="70" y="148">Producers</text><text class="ts c" x="70" y="167">internal</text><rect class="n flow" x="150" y="115" width="100" height="70" rx="12"/><text class="t c" x="200" y="148">Ingest API</text><text class="ts c" x="200" y="167">set priority</text><path class="pipe-body " d="M289 99H401A9 13 0 0 1 401 125H289Z"/><ellipse class="pipe-mouth " cx="289" cy="112" rx="9" ry="13"/><text class="tm" x="302" y="116" style="font-size:12px">critical</text><path class="pipe-chev" d="M384 108L389 112L384 116"/><path class="pipe-body " d="M289 137H401A9 13 0 0 1 401 163H289Z"/><ellipse class="pipe-mouth " cx="289" cy="150" rx="9" ry="13"/><text class="tm" x="302" y="154" style="font-size:12px">standard</text><path class="pipe-chev" d="M384 146L389 150L384 154"/><path class="pipe-body " d="M289 175H401A9 13 0 0 1 401 201H289Z"/><ellipse class="pipe-mouth " cx="289" cy="188" rx="9" ry="13"/><text class="tm" x="302" y="192" style="font-size:12px">bulk</text><path class="pipe-chev" d="M384 184L389 188L384 192"/><text class="t c" x="345" y="221">Intake</text><text class="ts c" x="345" y="239">Kafka</text><rect class="n flow" x="445" y="110" width="110" height="80" rx="12"/><text class="t c" x="500" y="148">Planner</text><text class="ts c" x="500" y="167">dedupe, render</text><use href="#i-db" class="ic " x="635" y="120" width="60" height="60"/><text class="t c" x="665" y="198">Postgres</text><text class="ts c" x="665" y="216">ledger, prefs</text><rect class="n flow" x="780" y="112" width="120" height="56" rx="12" style="opacity:.55"/><rect class="n flow" x="775" y="117" width="120" height="56" rx="12" style="opacity:.55"/><rect class="n flow" x="770" y="122" width="120" height="56" rx="12"/><use href="#i-async" class="ic sk flow" x="780" y="131" width="16" height="16"/><text class="t c" x="836" y="151">Scheduler</text><text class="ts c" x="836" y="170">polls due rows</text><path class="pipe-body " d="M444 394H556A9 13 0 0 1 556 420H444Z"/><ellipse class="pipe-mouth " cx="444" cy="407" rx="9" ry="13"/><text class="tm" x="457" y="411" style="font-size:12px">push</text><path class="pipe-chev" d="M539 403L544 407L539 411"/><path class="pipe-body " d="M444 432H556A9 13 0 0 1 556 458H444Z"/><ellipse class="pipe-mouth " cx="444" cy="445" rx="9" ry="13"/><text class="tm" x="457" y="449" style="font-size:12px">email</text><path class="pipe-chev" d="M539 441L544 445L539 449"/><path class="pipe-body " d="M444 470H556A9 13 0 0 1 556 496H444Z"/><ellipse class="pipe-mouth " cx="444" cy="483" rx="9" ry="13"/><text class="tm" x="457" y="487" style="font-size:12px">sms</text><path class="pipe-chev" d="M539 479L544 483L539 487"/><text class="t c" x="500" y="516">Send lanes</text><text class="ts c" x="500" y="534">Kafka</text><rect class="n flow" x="623" y="403" width="104" height="64" rx="12" style="opacity:.55"/><rect class="n flow" x="618" y="408" width="104" height="64" rx="12" style="opacity:.55"/><rect class="n flow" x="613" y="413" width="104" height="64" rx="12"/><use href="#i-async" class="ic sk flow" x="623" y="422" width="16" height="16"/><text class="t c" x="671" y="446">Senders</text><text class="ts c" x="671" y="465">per channel</text><use href="#i-cloud" class="ic " x="786" y="311" width="68" height="68"/><text class="t c" x="820" y="397">Push</text><text class="ts c" x="820" y="415">TBD</text><use href="#i-cloud" class="ic " x="786" y="411" width="68" height="68"/><text class="t c" x="820" y="497">Email</text><text class="ts c" x="820" y="515">A, B</text><use href="#i-cloud" class="ic " x="786" y="511" width="68" height="68"/><text class="t c" x="820" y="597">SMS</text><text class="ts c" x="820" y="615">TBD</text><use href="#i-user" class="ic sk " x="893" y="419" width="44" height="52"/><text class="t c" x="915" y="489">Recipient</text><path class="e" d="M118 150L149 150"/><path class="e" d="M250 150L279 150"/><text class="ts c" x="265" y="141">add</text><path class="e" d="M410 150L444 150"/><text class="ts c" x="428" y="141">poll</text><path class="e both" d="M555 150L634 150"/><text class="ts c" x="595" y="141">claim</text><path class="e dot" d="M695 150L769 150"/><text class="ts c" x="732" y="141">due rows</text><path class="e flow" d="M500 190L500 393"/><text class="ts" x="508" y="232">route</text><path class="e" d="M565 445L612 445"/><text class="ts c" x="589" y="436">poll</text><path class="e" d="M665 224L665 411"/><text class="ts" x="673" y="340">record result</text><path class="e flow dot" d="M830 112V84H345V98"/><text class="ts c" x="588" y="76">re-append</text><path class="e" d="M717 445H752V345H785"/><path class="e" d="M717 445L785 445"/><path class="e" d="M717 445H752V545H785"/><text class="ts c" x="769" y="437">call</text><path class="e" d="M854 345H874V445H892"/><path class="e" d="M854 445L892 445"/><path class="e" d="M854 545H874V445H892"/></svg></div>
+    <div class="legend"><span><i class="flow"></i>new in this proposal</span><span><i></i>exists already or outside</span></div>
+    <figcaption><b>Containers of the notification service.</b> The scheduler reads due rows from Postgres. Partition counts and the number of workers are TBD until the load test.</figcaption></figure>
+    <p>The ingest API is the only door in. It authenticates the producer, validates the event, and reads the priority and category from a registry of event types, so a producer cannot label marketing as critical to jump the line. It then appends to the matching intake lane, keyed by user id so one user's messages stay in order within a lane.</p>
+    <p>The planner and the senders are separate on purpose. The planner does fast local work: it claims the ledger row, applies preferences and quiet hours, and renders the message. A sender does slow external work, one provider call at a time. Splitting them lets a stalled SMS provider back up its own send lanes without slowing email, and lets each channel scale on its own. The price is twelve topics, three intake lanes and nine send lanes, and one more hop of latency whose size is <span class="tbd">TBD: measure</span>.</p>
+    <p class="aside note">The ingest API in front of Kafka is a choice, not a given. Producers could write to the intake topics directly under topic permissions. The API wins here because it is the one place to check identity, schema and priority, but it is one more service to run. Open question below.</p>
+  </section>
+
+  <section id="flow" data-nav="Path of one message">
+    <h2>In this design a reset overtakes a staged blast, and a failed provider does not duplicate it</h2>
+    <p>This is the path that carries the requirements: priority, no duplicates, failover. Everything else in the service is a variation of it.</p>
+    <p class="cue" data-l="Watch"><span>the ledger row at the bottom. It changes at steps 3, 4 and 5 and is the only record of who may send.</span></p>
+    <figure class="fig stepper wide" id="path"><div class="stage fig-scroll"><svg viewBox="0 56 960 410" role="img" aria-label="Five steps for one password reset email: it waits in the critical lane while a blast waits in the bulk lane, the planner reads critical first, the planner claims a ledger row in Postgres and stops a duplicate, the email sender marks the row sending and calls provider A, and if provider A fails the sender calls provider B with the same id."><path class="pipe-body " d="M39 139H241A9 13 0 0 1 241 165H39Z"/><ellipse class="pipe-mouth " cx="39" cy="152" rx="9" ry="13"/><text class="tm" x="52" y="156" style="font-size:12px">critical</text><path class="pipe-body " d="M39 177H241A9 13 0 0 1 241 203H39Z"/><ellipse class="pipe-mouth " cx="39" cy="190" rx="9" ry="13"/><text class="tm" x="52" y="194" style="font-size:12px">standard</text><path class="pipe-body " d="M39 215H241A9 13 0 0 1 241 241H39Z"/><ellipse class="pipe-mouth " cx="39" cy="228" rx="9" ry="13"/><text class="tm" x="52" y="232" style="font-size:12px">bulk</text><text class="t c" x="140" y="261">Intake</text><text class="ts c" x="140" y="279">Kafka</text><rect class="n flow" x="186" y="143" width="52" height="20" rx="6"/><text class="ts c" x="212" y="157">reset</text><rect class="n warn" x="118" y="219" width="16" height="20" rx="4"/><rect class="n warn" x="138" y="219" width="16" height="20" rx="4"/><rect class="n warn" x="158" y="219" width="16" height="20" rx="4"/><text class="ts" x="184" y="234">blast</text><rect class="n flow" x="315" y="150" width="120" height="80" rx="12"/><text class="t c" x="375" y="195">Planner</text><path class="pipe-body " d="M499 177H591A9 13 0 0 1 591 203H499Z"/><ellipse class="pipe-mouth " cx="499" cy="190" rx="9" ry="13"/><text class="tm" x="512" y="194" style="font-size:12px">email</text><text class="t c" x="545" y="223">Email lane</text><text class="ts c" x="545" y="241">Kafka</text><rect class="n flow" x="663" y="148" width="104" height="64" rx="12" style="opacity:.55"/><rect class="n flow" x="658" y="153" width="104" height="64" rx="12" style="opacity:.55"/><rect class="n flow" x="653" y="158" width="104" height="64" rx="12"/><use href="#i-async" class="ic sk flow" x="663" y="167" width="16" height="16"/><text class="t c" x="711" y="191">Email</text><text class="ts c" x="711" y="210">sender</text><use href="#i-cloud" class="ic " x="846" y="78" width="68" height="68"/><text class="t c" x="880" y="164">Provider A</text><use href="#i-cloud" class="ic " x="846" y="234" width="68" height="68"/><text class="t c" x="880" y="320">Provider B</text><use href="#i-db" class="ic " x="470" y="300" width="60" height="60"/><text class="t c" x="500" y="378">Postgres</text><text class="ts c" x="500" y="396">ledger</text><g data-s="2"><path class="e flow" d="M250 152H282V190H314"/></g><g data-at="2"><path class="e dash" d="M250 228H282V190H314"/><text class="ts" x="262" y="262">blast waits</text></g><g data-at="3"><path class="e fault dash" d="M375 149V104"/><text class="ts" x="387" y="108" class="ts tf">same event id again: stop</text></g><g data-s="3"><path class="e flow" d="M435 190L489 190"/><text class="ts c" x="462" y="181">route</text></g><g data-s="4"><path class="e flow" d="M600 190L652 190"/></g><g data-at="4"><path class="e flow" d="M757 190H802V112H845"/><text class="ts c" x="802" y="103">call + id</text></g><g data-at="5"><path class="e fault" d="M757 190H802V112H845"/><path class="x" d="M793 142l16 16M793 158l16-16"/><path class="e ok" d="M757 190H802V268H845"/><text class="ts c" x="802" y="286">same id</text></g><g data-s="3"><path class="e" d="M375 230V330H469"/><text class="ts c" x="422" y="321">claim</text></g><g data-s="4"><path class="e" d="M705 222V330H529"/><text class="ts c" x="618" y="321">mark</text></g><text data-at="1 2" class="tm c" x="500" y="414">no row yet</text><text data-at="3" class="tm c tb" x="500" y="414">reset-123 · email · claimed</text><text data-at="4" class="tm c tb" x="500" y="414">reset-123 · email · sending</text><text data-at="5" class="tm c" x="500" y="414">reset-123 · email · sent via B</text><text data-at="1" class="t tb" x="20" y="446">A reset and a blast wait in different lanes.</text><text data-at="2" class="t tb" x="20" y="446">The planner reads critical first; the blast waits.</text><text data-at="3" class="t tb" x="20" y="446">The planner claims the row; a second copy stops here.</text><text data-at="4" class="t tb" x="20" y="446">The sender marks the row sending and calls provider A.</text><text data-at="5" class="t tg" x="20" y="446">Provider A failed, so the sender calls B with the same id.</text></svg></div>
+    <ol class="cap">
+      <li><strong>The event is in its lane.</strong><span>The ingest API set the priority from the event type. A blast already waits in bulk. Ids in the figure are illustrative.</span></li>
+      <li><strong>The planner reads critical before the others.</strong><span>Lower lanes are read only when the lanes above are empty, so the reset does not wait behind the blast.</span></li>
+      <li><strong>The planner claims the ledger row.</strong><span>One insert keyed on event id and channel. If the row exists, the event is a copy and stops. Otherwise preferences and quiet hours are checked, the message is rendered and routed to the email lane.</span></li>
+      <li><strong>The sender marks the row sending and calls provider A.</strong><span>The row carries a time limit. The call carries the notification id so a provider that supports idempotency keys can recognise a retry. Support per provider: <span class="tbd">TBD</span></span></li>
+      <li><strong>If provider A fails, the sender calls provider B.</strong><span>The same id goes along. If A succeeds, the row says sent via A and nothing else happens.</span></li>
+    </ol>
+    <div class="legend"><span><i class="flow"></i>normal path</span><span><i class="ok"></i>failover path</span><span><i class="fault"></i>failed or stopped</span></div>
+    <figcaption><b>One password reset email.</b> Click any step to jump to it. The routing and lane order are the proposal, not a measured behaviour.</figcaption></figure>
+  </section>
+
+  <section id="duplicates" data-nav="Duplicates">
+    <h2>"No duplicate sends" holds except in one crash window, so each priority needs a rule</h2>
+    <p>Kafka delivers at least once, and a provider call cannot be taken back. A duplicate can therefore come from two places. The same event can arrive twice, through a producer retry or a redelivery, and the unique claim stops that completely. Or a worker can die after the provider accepted the message but before the ledger says so. No design stops that second case alone; it can only be made rare and handled by a stated rule.</p>
+    <p>The rule needed is what to do with a row stuck in sending past its time limit. For critical messages the proposal is to send again, because a repeated reset email is less harmful than a missing one. For bulk the proposal is to drop it, because a missed promotion costs less than a repeated one. Standard messages, such as order shipped, are the author's call <span class="tbd">TBD: resend or drop</span>.</p>
+    <div class="wide"><pre class="code"><span class="c">-- planner: the only place a copy is stopped</span>
+claimed = <b>INSERT</b> ledger(event_id, channel, state='claimed')
+          <b>ON CONFLICT</b> (event_id, channel) <b>DO NOTHING</b>
+if not claimed: stop                          <span class="c">-- same event seen before</span>
+
+<span class="c">-- sender</span>
+<b>UPDATE</b> ledger <b>SET</b> state='sending', lease_until=now()+lease
+ <b>WHERE</b> event_id=? <b>AND</b> channel=? <b>AND</b> state='claimed'   <span class="c">-- lease length: TBD</span>
+provider.send(notification_id, message)       <span class="c">-- notification_id = idempotency key if supported</span>
+<b>UPDATE</b> ledger <b>SET</b> state='sent', provider=?, sent_at=now()</pre></div>
+  </section>
+
+  <section id="lanes" data-nav="Lanes">
+    <h2>Separate topics per priority beat one shared topic</h2>
+    <p>A single topic with a priority field looks simplest, but Kafka reads a partition in order, so the reset would sit behind every blast message already there. Separate topics let the planner choose what to read next. Strict order is easier to reason about than weighted shares, and the volume of critical messages should be small, though that is not measured. If strict order starves bulk, weighted shares are the fallback.</p>
+    <div class="tblwrap wide"><table class="tbl matrix">
+      <thead><tr><th>Criterion</th><th>One shared topic</th><th class="pick">Topic per priority, strict order (proposed)</th><th>Topic per priority, weighted shares</th></tr></thead>
+      <tbody>
+        <tr><td>A reset arrives during a blast</td><td data-v="bad">Waits behind the blast</td><td data-v="good" class="pick">Read first</td><td data-v="ok">Waits for its next turn</td></tr>
+        <tr><td>Can bulk starve</td><td data-v="good">No</td><td data-v="ok" class="pick">Yes, while higher lanes are busy</td><td data-v="good">No, share guaranteed</td></tr>
+        <tr><td>Moving parts</td><td data-v="good">One topic</td><td data-v="ok" class="pick">Three lanes, ordered polling</td><td data-v="ok">Three lanes plus share settings</td></tr>
+        <tr><td>Easy to explain and test</td><td data-v="good">Yes</td><td data-v="good" class="pick">Yes</td><td data-v="ok">Needs tuning</td></tr>
+      </tbody></table></div>
+    <div class="matrixkey"><span>Assessed by the authors of this draft, not benchmarked.</span></div>
+  </section>
+
+  <section id="delays" data-nav="Retries and failover">
+    <h2>Retries and quiet hours wait in a Postgres table, not in Kafka</h2>
+    <p>Kafka has no delay per message. The two ways to wait are retry topics per delay tier, or rows with a due time that a scheduler polls. The proposal is rows: any delay value works, a row can be cancelled if the user changes preferences, and the scheduler appends the message back to its original lane so its priority survives. The risk is volume. A blast that meets quiet hours could defer a large share of the base at once, and that share is unknown <span class="tbd">TBD: measure</span>. Retry tiers in Kafka are the fallback.</p>
+    <p>Backoff is exponential with random jitter, so a provider recovering is not hit by every retry at once. The attempt limit and delays are <span class="tbd">TBD</span>. Each event type also gets an expiry after which retries stop, because a reset link that expired is worse than none <span class="tbd">TBD: per type</span>.</p>
+    <p>Email failover uses a circuit breaker per provider: when errors on one provider cross a threshold <span class="tbd">TBD</span>, sends go to the other, and the broken one is probed until it recovers. Traffic normally goes to one primary <span class="tbd">TBD: which</span>. The notes ask for failover only between the two email providers, so push and SMS have none, and that is listed as an open question.</p>
+  </section>
+
+  <section id="templating" data-nav="Templating">
+    <h2>Building a thin renderer is the lean for templating, but the author must decide</h2>
+    <p>Templating is undecided in the notes. With no A/B testing and no inbox, the need is small: fill variables into a versioned template for three channels. That favours building. Buying looks cheaper until the template parameters, which carry names and order details, are sent to another party. Using each email provider's own templates is the lightest option, but it covers email only and puts templates in two places that must stay in step during failover.</p>
+    <div class="tblwrap wide"><table class="tbl matrix">
+      <thead><tr><th>Criterion</th><th class="pick">Build a thin renderer (lean)</th><th>Buy a templating service</th><th>Provider-hosted templates</th></tr></thead>
+      <tbody>
+        <tr><td>Effort for five people</td><td data-v="ok" class="pick">A renderer, versioned templates, a review path</td><td data-v="good">Integration only</td><td data-v="good">Integration only</td></tr>
+        <tr><td>PII leaves our systems</td><td data-v="good" class="pick">No extra party</td><td data-v="bad">One more recipient</td><td data-v="ok">Provider already receives it to send</td></tr>
+        <tr><td>Covers push, email and SMS</td><td data-v="good" class="pick">Yes</td><td data-v="ok">Depends on vendor <span class="tbd">TBD</span></td><td data-v="bad">Email only</td></tr>
+        <tr><td>Works with email failover</td><td data-v="good" class="pick">Yes</td><td data-v="ok">Depends on vendor <span class="tbd">TBD</span></td><td data-v="bad">Templates kept in two providers</td></tr>
+        <tr><td>Recurring cost</td><td data-v="ok" class="pick">Engineering time</td><td data-v="ok"><span class="tbd">TBD: no quote</span></td><td data-v="ok"><span class="tbd">TBD: no quote</span></td></tr>
+      </tbody></table></div>
+    <div class="matrixkey"><span>Assessed by the authors of this draft. No vendor was evaluated and no price obtained.</span></div>
+  </section>
+
+  <section id="failures" data-nav="Failure modes">
+    <h2>Every failure has an effect and a recovery, and three recovery rules are still open</h2>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Failure</th><th>Effect</th><th>Detection</th><th>Recovery</th></tr></thead>
+      <tbody>
+        <tr><td>Kafka unavailable</td><td>Ingest rejects events</td><td>Ingest error rate</td><td>Producers retry with the same event id; the claim stops copies.</td></tr>
+        <tr><td>Postgres unavailable</td><td>Nothing can claim or send, to avoid duplicates</td><td>Claim errors, lane lag</td><td>Lanes hold the backlog. Whether critical sends may bypass the ledger: <span class="tbd">TBD: author</span></td></tr>
+        <tr><td>Email provider A fails or slows</td><td>Sends time out</td><td>Breaker opens past a threshold <span class="tbd">TBD</span></td><td>Send through B with the same id; probe A.</td></tr>
+        <tr><td>Both email providers fail</td><td>No email leaves</td><td>Both breakers open</td><td>Retry with backoff; alert; expired messages drop.</td></tr>
+        <tr><td>Push or SMS provider fails</td><td>That channel stalls; no failover was asked for</td><td>Lag, provider errors</td><td>Retry with backoff. Failover: <span class="tbd">TBD: decide</span></td></tr>
+        <tr><td>Worker dies after the provider accepted</td><td>Possible duplicate</td><td>Rows stuck in sending past the lease</td><td>Rule by priority in the duplicates section.</td></tr>
+        <tr><td>Provider rate-limits us</td><td>Rejected calls</td><td>Provider error codes</td><td>Cap send rate per provider. Provider limits: <span class="tbd">TBD</span></td></tr>
+        <tr><td>An event cannot be rendered</td><td>Could block its lane</td><td>Repeated failure on one id</td><td>After a few attempts, move to a dead-letter topic and mark failed. Who reads it: <span class="tbd">TBD</span></td></tr>
+        <tr><td>A blast jams a lane</td><td>Bulk lag grows; critical is meant to be unaffected</td><td>Lag per lane</td><td>Throttle bulk. Untested until the load test.</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section id="security" data-nav="PII and security">
+    <h2>PII sits in six places; the draft position is to store as little of it as possible</h2>
+    <p class="aside note"><strong>Draft position for review.</strong> This section is the author's judgement, shaped by the org's security guidance, and nobody responsible for security has reviewed it. The notes say payloads contain PII (names, order details) and name no compliance regime, so none is assumed. Retention periods and any legal review are <span class="tbd">TBD</span>.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Where PII sits</th><th>What is there</th><th>Draft position</th></tr></thead>
+      <tbody>
+        <tr><td>Producer events</td><td>Names and order details as template parameters</td><td>Send a user id plus only the parameters the template uses. The ingest API authenticates each producer at the application layer.</td></tr>
+        <tr><td>Kafka lanes</td><td>The same parameters until consumed</td><td>Encrypted in transit and at rest. Short retention on lane topics <span class="tbd">TBD: period</span></td></tr>
+        <tr><td>Postgres</td><td>Preferences, maybe contact details <span class="tbd">TBD: source</span>, ledger, audit</td><td>Encrypted at rest, access by role. Audit holds ids, channel, template id, provider, state and times; never the rendered body or parameters. A job enforces retention <span class="tbd">TBD: period</span></td></tr>
+        <tr><td>Logs</td><td>Must hold none of the above</td><td>Redact parameters and addresses before writing.</td></tr>
+        <tr><td>Providers</td><td>Recipient address and the full message</td><td>Unavoidable. Calls use TLS with certificate checks. A bought templating service would add one more recipient.</td></tr>
+        <tr><td>Operators</td><td>Audit queries</td><td>Least privilege. Who gets access: <span class="tbd">TBD</span></td></tr>
+      </tbody></table></div>
+    <p>Two abuse paths need controls from the start. Anyone able to trigger password resets can flood one person with messages or run up SMS cost. The service enforces its own per-user limit per channel instead of leaning on a provider's defaults, with values <span class="tbd">TBD</span>. The registry also fixes priority and category, so a producer cannot promote marketing to critical.</p>
+    <p>One conflict is open. The org guidance says one-time codes and similar secrets should be kept out of notification content, yet a password reset message must carry a link or a code. The options are a reviewed exception, or a link that holds only a single-use reference. This needs the security reviewer's call before build, not after.</p>
+  </section>
+
+  <section id="irreversible" data-nav="Irreversible">
+    <h2>Five choices are hard to undo once producers and users depend on them</h2>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Choice</th><th>Why it is hard to undo</th><th>Hedge now</th></tr></thead>
+      <tbody>
+        <tr><td>A sent message</td><td>It cannot be recalled.</td><td>Expiry per event type; crash-window rule.</td></tr>
+        <tr><td>The event id contract</td><td>Every producer will code to it.</td><td>Fix its shape early and version the ingest schema.</td></tr>
+        <tr><td>Partition key and counts</td><td>Counts cannot be lowered, and raising them changes where a key lands.</td><td>Key by user id. Counts <span class="tbd">TBD: load test</span></td></tr>
+        <tr><td>What logs and audit record</td><td>PII written once stays until a deletion job removes it.</td><td>Record ids, not content, from day one.</td></tr>
+        <tr><td>Provider-hosted templates</td><td>Templates would live in two vendors.</td><td>Prefer not to choose them.</td></tr>
+      </tbody></table></div>
+    <p class="missing">Rollback for producers moving onto the service: not stated, because how producers send today is not in the notes.</p>
+  </section>
+
+  <section id="rollout" data-nav="Rollout">
+    <h2>Measure the guess first, then add one risk at a time</h2>
+    <p>Six months for five people is given. How it divides among the phases is not, so dates stay <span class="tbd">TBD</span>. The first phase starts with a measurement because the peak is a guess and the design leans on it.</p>
+    <ol class="phases wide">
+      <li><b>Measure, then a thin path</b><span class="when"><span class="tbd">TBD: dates</span></span>Count what existing producers send and replace the 5k guess. Then build ingest, planner, ledger and audit with one email provider.<em class="gate">Exit when: a measured peak replaces the guess, an event replayed twice sends once, and the ledger holds the measured write rate</em></li>
+      <li><b>Priority and preferences</b><span class="when"><span class="tbd">TBD: dates</span></span>Lanes, preferences, quiet hours, retries and the scheduler.<em class="gate">Exit when: a reset overtakes a staged blast in a test</em></li>
+      <li><b>All channels and failover</b><span class="when"><span class="tbd">TBD: dates</span></span>Second email provider, push, SMS, per-user limits.<em class="gate">Exit when: a provider outage drill passes and the SMS cap decision is made</em></li>
+      <li><b>Producers move over</b><span class="when"><span class="tbd">TBD: dates</span></span>One producer at a time, marketing last.<em class="gate">Exit when: an on-call owner is named. No owner, no go-live</em></li>
+    </ol>
+  </section>
+
+  <section id="questions" data-nav="Open questions">
+    <h2>Fourteen questions are open and none has an owner yet</h2>
+    <ul class="qs">
+      <li><span>Who is on call for this service?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needed before: producers move over</small></li>
+      <li><span>What is the real peak, and how are blasts sent?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needed before: sizing</small></li>
+      <li><span>Build, buy or provider-hosted templating?</span><span class="chip" data-s="proposed">Proposed: build</span><small>Owner: <span class="tbd">TBD</span> · Needed before: phase 1</small></li>
+      <li><span>What are the SMS cost caps, and what happens at the cap?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needed before: phase 3</small></li>
+      <li><span>What are the reset delivery time and availability targets?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>Ingest API, or producers writing to Kafka directly?</span><span class="chip" data-s="proposed">Proposed: API</span><small>Owner: <span class="tbd">TBD</span> · Needed before: phase 1</small></li>
+      <li><span>Resend or drop a standard message stuck in sending?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>Where do preferences, contact details and time zones live?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needed before: phase 2</small></li>
+      <li><span>Which providers for push and SMS, and do they support idempotency keys and publish rate limits?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>Does push or SMS need failover?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>Can critical sends bypass the ledger if Postgres is down?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>How to carry reset secrets within the org's guidance?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needs security review</small></li>
+      <li><span>What are the retention periods, and is legal review needed?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>What consent rules apply to marketing?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+    </ul>
+  </section>
+
+  <section id="sources">
+    <h2>What this draft is built from</h2>
+    <ul class="sources">
+      <li>The author's rough notes on the notification service. Nothing was added beyond them except the marked assumptions and proposals.</li>
+      <li>The org's security guidance on notifications, sensitive data and inter-service authentication, applied as a draft position.</li>
+    </ul>
+  </section>
+</main>
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+# Recipe: explainers (concept, system, paper, PR, comparison)
+
+Use for anything whose job is "make this understood": a computing or science concept, how a system works, a paper, a code change, a technology comparison. Worked examples: `examples/explainer-gravity-weaker.src.html` (a concept) and `examples/simpledb-outage.src.html` (a postmortem, same structure).
+
+## Extract first
+| Field | Notes |
+|---|---|
+| The claim | One sentence a reader can repeat. It becomes the dek. |
+| Why it exists | The problem that forced this design. Readers cannot judge a mechanism without the problem. |
+| Parts | The 3 to 7 things that interact. |
+| Sequence | What happens, in what order, caused by what. |
+| The hard part | The invariant, the trade-off, the edge case that surprises people. |
+| Numbers | Exact figures from the source: sizes, limits, latencies, complexities. |
+| Misconceptions | What people usually get wrong. One figure can fix one. |
+| Unknowns | Anything the reader will ask that the source does not answer. |
+
+From code or a repository: read the actual files, trace the real call path, cite `path:line`, and draw what the code does rather than what the README says. If you did not run it, say "read, not run".
+
+Bare topic with no source: search the web for 2 to 3 authoritative sources first; cite them. When two sources disagree, say so.
+
+## Default ingredients (use what this source needs; skip the rest)
+1. **Header.** H1 states the claim in plain words, dek, optional fact strip (2 to 4 exact numbers). The top bar carries type and subject.
+2. **Lead figure** (optional). One iconic picture of the idea at rest. 2 to 3 elements. Skip it when the idea has no shape.
+3. **The idea in one row.** Recap strip (`.recap`), 3 to 5 boxes: the whole mechanism in order. The page unpacks each box.
+4. **Before you read.** Concept cards (3 to 6) when the prerequisites need a picture, a `dl.terms` glossary when a line each is enough, or both. Cover: what the thing is for, each jargon term, any assumed mechanism.
+5. **How it works.** One section per part or step. Heading states the takeaway. Say it in the clearer medium: a figure for sequence or structure (stepper for sequences, diagram for structure) with a `.cue` line before it, and paragraphs for the reasoning around it.
+6. **The hard part.** Live figure when a parameter changes the outcome (cache size vs hit rate, load factor vs probe length, timeout vs failure). Real computation, rules shown, result in prose, frozen snapshots.
+7. **Trade-offs.** `table.matrix` or small multiples: what you gain, what you pay, when it breaks.
+8. **Common mistakes** (optional). Wrong picture next to right picture (`.vs`, see `patterns/small-multiples.md`).
+9. **Takeaways** (optional). Up to three unordered lines (`ol.take`), only if they say something the recap strip and the body have not. Tag them `our reading` if the source states none.
+10. **Sources.** Links, and a note on what is background or toy model rather than sourced.
+
+Merge, drop or reorder to fit. A small concept may need only: header, recap, one stepper, sources. Do not pad.
+
+## Carry one example through the page
+Pick one concrete input before drawing anything: one request, one key, one sentence, one row. Use it, with the same names and values, in the lead, in every stepper and figure, in the pseudocode and in the worked number. A reader who watches a single thing move through the whole mechanism can retell it; a reader shown a fresh example per figure has to start over each time. If the source has its own example, use that one. Say once that the values are illustrative when they are.
+
+## Choosing the figure
+| Idea | Figure |
+|---|---|
+| Sequence, protocol, algorithm steps | Stepper |
+| Structure, architecture, layers | Diagram with verbs on arrows |
+| A knob changes the result | Live figure |
+| Growth, cost, complexity | Chart with the crossover marked |
+| Two approaches | Side-by-side, same coordinates, difference highlighted |
+| Data layout, wire format | Byte or field strip with sizes on dimension lines |
+| State machine | Diagram; stepper replays one event per step |
+
+## Honesty
+- Every number from a source. Numbers you compute are "derived". Toy models say so, in the caption and in the bullet (`.model`).
+- Do not smooth over a disagreement between sources.
+
+## Also use
+`reference/patterns/` for ready diagram patterns, `reference/pseudocode.md` for algorithm logic, and `reference/check-yourself.md` when the page should let the reader test their understanding.

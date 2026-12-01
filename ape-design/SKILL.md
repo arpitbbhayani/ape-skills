@@ -2,10 +2,12 @@
 name: ape-design
 description: >-
   Enforces the Array UI (array-ui) editorial systems design system for any frontend,
-  UI, website, blog, personal site, SaaS dashboard, or documentation development task.
-  Trigger on "ape design", "Array UI", or whenever building, styling, or scaffolding UI
-  to guarantee high information density, mathematical precision, editorial typography,
-  and 0% custom CSS without prompt loops.
+  UI, website, blog, personal site, SaaS dashboard, or documentation development task,
+  and audits existing UI against the same rules. Trigger on "ape design", "Array UI",
+  or whenever building, styling, or scaffolding UI to guarantee high information density,
+  mathematical precision, editorial typography, and 0% custom CSS without prompt loops.
+  Also trigger on "review", "audit", "check" or "polish" requests for UI built with Array UI
+  or @aui components (review mode, section 6).
 ---
 
 # `ape-design`: Editorial Systems Design Skill (Array UI)
@@ -351,3 +353,38 @@ Before declaring any UI task done, the agent **MUST** verify every item:
 - [ ] **Footer Editorial**: Footer is flat on `bg-background` with hairline border, inline links with `(hint)`, and social pills.
 - [ ] **Tooltips Wrapped**: Every action button, theme toggle, copy button, and `<PingStatus>` has a `<Tooltip>`.
 - [ ] **Visual Rhythm**: No consecutive stacks of identical cards; telemetry breakouts and maxims alternate with prose.
+
+---
+
+## 6. Review Mode (audit existing UI)
+
+Merged from the former `ape-design-review` skill. Use it when asked to review, audit, check or polish UI built with Array UI, or a running page. **Do not restyle code while auditing**: list every violation with file and line number, state the invariant it breaks (section 1) and give a one-line fix. The checklist in section 5 is the pass/fail list; run these searches to find violations quickly.
+
+```bash
+# 1. Custom CSS files (Invariant 2: 0% custom CSS)
+find src/ -name "*.css" ! -name "globals.css" ! -name "styles.css" ! -name "tokens.css" ! -name "shadcn.css"
+# 2. Page-level <style> blocks (Invariant 2)
+grep -rnE "<style" src/
+# 3. Ad-hoc inline margin/padding hacks (use <Gutter> or Layout primitives)
+grep -rnE "style=\{\{[^}]*(margin|padding|background|color)" src/
+# 4. Heavy drop shadows (flat surfaces with 1px hairlines)
+grep -rnE "shadow-(md|lg|xl|2xl)" src/
+# 5. Gradients (strictly prohibited)
+grep -rnE "bg-gradient-to|from-[a-z]+-[0-9]+|to-[a-z]+-[0-9]+" src/
+# 6. Pill or bouncy buttons (buttons use radius-md / 6px)
+grep -rnE "rounded-full|rounded-2xl|rounded-3xl" src/
+# 7. Unwrapped actions or status (Invariant 5: wrap in <Tooltip>)
+grep -rnE "<Button|<ThemeToggle|<PingStatus" src/
+# 8. Outdated dark crimson (#e60012 must be #ff3344 in dark mode)
+grep -rnE "#e60012" src/
+```
+
+Then check by eye: fonts imported and applied to `body` (otherwise text falls back to system Inter or Arial); every page framed in `<PageShell>`; footer flat on `bg-background` with a hairline top border and inline `(hint)` links; no stacks of identical cards (alternate prose with `Terminal`, `DiffBlock`, `ParamTable` and `Maxim`); every action and status dot wrapped in `<Tooltip>`.
+
+**Report as a prioritised numbered list**, each item in this shape:
+
+```
+1. src/pages/index.tsx:34  Bare icon button without <Tooltip>.
+   Rule: Every interactive control must be wrapped in <Tooltip>.
+   Fix: Wrap <Button size="icon"> in <Tooltip content="Copy commit SHA (⌘C)">.
+```

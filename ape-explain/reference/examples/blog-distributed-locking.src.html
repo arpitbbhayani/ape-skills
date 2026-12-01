@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Distributed locking, explained</title>
+<meta name="description" content="Kleppmann on why Redlock is the wrong tool for both efficiency locks and correctness locks.">
+<meta name="ape-type" content="article">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Article explainer · Martin Kleppmann · Published 8 Feb 2016, updated 9 Feb 2016</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>A lock with a timeout cannot protect your data alone, and Redlock offers no fix</h1>
+    <p class="dek">Martin Kleppmann reviews Redlock, a Redis-based locking algorithm, and argues that it is too heavy when the lock is only an optimisation and too weak when the lock guards correctness. Much of his case applies to any lease, whatever sits behind it.</p>
+    <p class="aside note">Written in 2016. This page explains the post as published, including its one-day-later update. It does not check what has changed in Redlock or its documentation since, and it has not read the rebuttal the update points to.</p>
+  </header>
+
+  <section id="purpose" data-nav="Purpose">
+    <h2>The first question is what a failed lock would cost you</h2>
+    <p>Kleppmann starts from why you want a lock, not from Redis. A lock makes sure that, of several nodes that might do the same job, only one does it at a time. He says there are two reasons to want that: efficiency or correctness. His test is to ask what happens if the lock fails. For efficiency, failure means duplicated work, which he prices at a few cents of extra cloud spend or a user getting the same email twice. For correctness, failure means two nodes working on the same data together, and he lists a corrupted file, lost data and a wrong dose of a drug among the outcomes.</p>
+    <p>That split drives his advice, and he asks readers to be sure which case they are in. For an efficiency lock he argues that Redlock's price, five Redis servers and a majority vote, is wasted, because a single Redis instance (perhaps replicated asynchronously to a secondary) does the job, and everyone can see that its locks are approximate. Redlock looks at first glance like a fit for the correctness case, and the rest of the post is his argument that it is not. He says he likes Redis and has used it in production, and that his worry is Redis moving into work that expects stronger consistency than it was designed for. From here on he assumes a lock where two nodes both believing they hold it is a serious bug, and so does this page.</p>
+  </section>
+
+  <section id="pause" data-nav="The pause">
+    <h2>A paused client breaks even a perfect lock service</h2>
+    <p>Before turning to Redlock, he shows that the common way of using a distributed lock is unsafe whatever lock service stands behind it. His example is a client that takes the lock, reads a file from shared storage such as HDFS or S3, changes it, writes it back and releases the lock. He labels the code broken, and the steps below paraphrase it.</p>
+<pre class="code"><b>acquire</b> the lock for the file, or give up
+<b>read</b> the file from storage
+<b>update</b> the contents
+<b>write</b> the file back to storage    <span class="c"># the lease may already have expired here</span>
+<b>release</b> the lock</pre>
+    <p>The lock needs a timeout, which makes it a lease, so a crashed client cannot hold it forever. The trouble comes when the client stalls after acquiring it for longer than the lease lasts, for example in a long garbage collection pause, and has no way to notice that the lease ended.</p>
+    <p class="cue" data-l="Watch"><span>the top row. Nothing in client 1 learns that the lease ended while it was paused.</span></p>
+    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 416" role="img" aria-label="Timeline with four rows. Client 1 gets a lease, then pauses. The lease expires and the lock service grants it to client 2, which writes to storage. Client 1 wakes up still believing it holds the lease and its write is also accepted."><path class="hair" d="M24 110H936"/><path class="hair" d="M24 190H936"/><path class="hair" d="M24 270H936"/><rect class="n" x="28" y="48" width="124" height="44" rx="12"/><text class="t c" x="90" y="75">Client 1</text><rect class="n flow" x="28" y="128" width="124" height="44" rx="12"/><text class="t c" x="90" y="155">Lock service</text><rect class="n" x="28" y="208" width="124" height="44" rx="12"/><text class="t c" x="90" y="235">Client 2</text><use href="#i-db" class="ic " x="60" y="276" width="60" height="60"/><text class="t c" x="90" y="354">Storage</text><path class="e dash plain" d="M470 38V340"/><text class="ts c" x="470" y="26">lease expires</text><path class="e dash plain" d="M740 38V340"/><text class="ts c" x="740" y="26">client 1 wakes up</text><rect class="n flow" x="200" y="48" width="90" height="44" rx="10"/><text class="t c" x="245.0" y="75.0">works</text><rect class="n down" x="290" y="48" width="450" height="44" rx="10"/><text class="t" x="490" y="75">paused, unaware of expiry</text><rect class="n fault" x="740" y="48" width="160" height="44" rx="10"/><text class="t c" x="820.0" y="75.0">writes</text><rect class="n flow" x="200" y="128" width="270" height="44" rx="10"/><text class="t c" x="335.0" y="155.0">lease: client 1</text><rect class="n flow" x="470" y="128" width="210" height="44" rx="10"/><text class="t c" x="575.0" y="155.0">lease: client 2</text><rect class="n ok" x="480" y="208" width="180" height="44" rx="10"/><text class="t c" x="570.0" y="235.0">reads and writes</text><rect class="n ok" x="560" y="288" width="130" height="44" rx="10"/><text class="t c" x="625.0" y="315.0">client 2 write</text><rect class="n fault" x="760" y="288" width="140" height="44" rx="10"/><text class="t c" x="830.0" y="315.0">client 1 write</text><text class="ts tf" x="760" y="352">accepted, though stale</text><path class="e" d="M200 386H930"/><text class="ts" x="200" y="408">time, not to scale</text></svg></div>
+<div class="legend"><span><i class="flow"></i>Holding the lease or working</span><span><i class="down"></i>Paused</span><span><i class="ok"></i>Safe write</span><span><i class="fault"></i>Unsafe write</span></div>
+<figcaption><b>One pause, two writers.</b> The order of events follows the post's first diagram. The post gives no durations here, so the widths are not to scale and say nothing about how long a pause or a lease lasts.</figcaption></figure>
+    <p>He argues that checking the expiry just before the write does not help, because a pause can land exactly between the check and the write. Garbage collection is only one cause. He lists page faults, a disk that is really networked storage, CPU contention and a stray stop signal, and he adds that the delay can sit in the network instead: he cites a GitHub incident in which packets were held up for about 90 seconds. A write sent while the lease was valid could therefore arrive after it expired. He also reports that HBase once had this bug. These are cited examples rather than something he reproduces, and they carry his conclusion that you cannot assume anything about timing.</p>
+  </section>
+
+  <section id="fencing" data-nav="Fencing">
+    <h2>Numbering each grant lets the storage server refuse the stale write</h2>
+    <p>His fix is a fencing token: a number that the lock service raises every time it grants the lock, and that the client attaches to every write. The storage server keeps the highest token it has processed and rejects any write that carries a lower one. With the check made at the resource itself, a stalled client can no longer do damage, provided the tokens strictly increase.</p>
+    <p class="cue" data-l="Watch"><span>the token on each write, and what storage has already seen when the late write arrives.</span></p>
+    <figure class="fig stepper wide" id="fence"><div class="stage fig-scroll"><svg viewBox="0 0 960 444" role="img" aria-label="Four-step sequence between client 1, the lock service, client 2 and storage. Client 1 gets token 33. After a pause, client 2 gets token 34 and writes. Client 1 later writes with token 33 and storage rejects it."><path class="rail" d="M120 66V400" stroke-dasharray="3 5"/><path class="rail" d="M360 66V400" stroke-dasharray="3 5"/><path class="rail" d="M600 66V400" stroke-dasharray="3 5"/><path class="rail" d="M840 96V400" stroke-dasharray="3 5"/><rect class="n" x="50" y="14" width="140" height="48" rx="12"/><text class="t c" x="120" y="43">Client 1</text><rect class="n flow" x="290" y="14" width="140" height="48" rx="12"/><text class="t c" x="360" y="43">Lock service</text><rect class="n" x="530" y="14" width="140" height="48" rx="12"/><text class="t c" x="600" y="43">Client 2</text><use href="#i-db" class="ic " x="810" y="8" width="60" height="60"/><text class="t c" x="840" y="86">Storage</text><g data-s="1"><path class="e flow" d="M126 110H354"/><text class="ts c" x="240.0" y="102">acquire</text></g><g data-s="1"><path class="e flow" d="M354 140H126"/><text class="ts c" x="240.0" y="132">lease and token 33</text></g><g data-s="2"><rect class="n down" x="108" y="172" width="24" height="108" rx="8"/><text class="ts" x="144" y="230">paused</text><text class="ts" x="372" y="196">lease 1 expires</text></g><g data-s="2"><path class="e flow" d="M594 232H366"/><text class="ts c" x="480.0" y="224">acquire</text></g><g data-s="2"><path class="e flow" d="M366 262H594"/><text class="ts c" x="480.0" y="254">lease and token 34</text></g><g data-s="3"><path class="e ok" d="M606 306H834"/><text class="ts c" x="720.0" y="298">write with token 34</text></g><g data-s="4"><path class="e fault" d="M126 360H814"/><text class="ts c" x="480" y="352">write with token 33</text></g><g data-s="4"><path class="x" d="M804 350L824 370M824 350L804 370"/><text class="ts tf" x="854" y="354">rejected:</text><text class="ts tf" x="854" y="372">33 is below 34</text></g><rect class="n" x="750" y="104" width="180" height="40" rx="8"/><text class="tm c" x="840" y="129" data-at="1 2">highest seen: none</text><text class="tm c" x="840" y="129" data-s="3">highest seen: 34</text><text data-at="1" class="t tg" x="24" y="428">Client 1 gets the lease and token 33.</text><text data-at="2" class="t tw" x="24" y="428">Client 1 pauses and its lease expires. Client 2 gets token 34.</text><text data-at="3" class="t tg" x="24" y="428">Client 2 writes with 34. Storage records 34 as the highest.</text><text data-at="4" class="t tf" x="24" y="428">Client 1 wakes and writes with 33. Storage rejects it.</text></svg></div>
+<ol class="cap"><li><strong>Client 1 asks for the lock.</strong><span>The lock service grants a lease and a token, 33 in the post's example, a number that goes up on every grant.</span></li><li><strong>Client 1 stalls, the lease runs out.</strong><span>Client 2 asks next and receives token 34. The service never reuses or lowers a number.</span></li><li><strong>Client 2 writes with its token.</strong><span>Storage sees 34, which is higher than anything before it, accepts the write and remembers 34.</span></li><li><strong>The stale write arrives late.</strong><span>Client 1 comes back and sends token 33. Storage has already seen 34, so it refuses the write.</span></li></ol>
+<figcaption><b>Fencing, step by step.</b> Token values 33 and 34 are the example numbers from the post, not measurements. Time runs downward.</figcaption></figure>
+    <p>Two requirements follow, and he states both. Storage has to take an active part, checking tokens and refusing any write whose token has gone backwards, which he calls not particularly hard once you know the trick. And the lock service must produce strictly increasing tokens. He says ZooKeeper can do that, using its zxid or znode version number.</p>
+    <p>This is where he makes his first charge against Redlock: it has no facility for generating fencing tokens. The random value it uses is unique but does not increase. A counter on one Redis node would die with that node, and counters on several nodes would drift apart. He says it is not obvious to him how to change the algorithm, and suspects a consensus algorithm would be needed just to make the tokens. That is a suspicion, not a proof of impossibility. In his view the missing tokens are reason enough to avoid Redlock when correctness depends on the lock.</p>
+  </section>
+
+  <section id="timing" data-nav="Timing">
+    <h2>Redlock's safety leans on timing that real systems do not promise</h2>
+    <p>His second charge is about the system model. He points to the academic asynchronous model with unreliable failure detectors, where an algorithm assumes nothing about timing: processes may pause for any length, packets may be delayed, clocks may be wrong, and the algorithm must still never decide wrongly. Clocks serve only for timeouts, and a timeout is a guess that something is wrong. When timing misbehaves such an algorithm may get slow, but its safety holds, because only its liveness depends on timeouts.</p>
+    <p>Redlock, he argues, is not like that. Its safety depends on timing, and he reads its assumptions as those of a synchronous model, with a bound on each of three things. Under each he says what real systems do instead.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Redlock needs a bound on</th><th>What he says real systems do</th><th>What he points to</th></tr></thead>
+      <tbody>
+      <tr><td>Network delay</td><td>Packet networks may delay packets arbitrarily, and do.</td><td>The GitHub incident, with delays of about 90 seconds, and a paper on network reliability.</td></tr>
+      <tr><td>Process pauses</td><td>Pauses can be long enough to outlast a lease, and hard real-time bounds are typically found only in things like car airbag systems.</td><td>Stop-the-world pauses of several minutes, and the HBase bug.</td></tr>
+      <tr><td>Clock error</td><td>Redis times key expiry with the system clock, not a monotonic one, so expiry can run much faster or slower than expected.</td><td>The gettimeofday man page, which warns of jumps, and clock steps by NTP or an administrator.</td></tr>
+      </tbody></table></div>
+    <p>He grants that a well-run datacentre meets these assumptions most of the time, a condition the literature calls partially synchronous. His objection is that a lock guarding correctness has to be right every time, so most of the time is not enough. Algorithms built for the partially synchronous or the asynchronous model, which he names as Raft, Viewstamped Replication, Zab and Paxos, have a chance of working because they let go of timing assumptions. He admits that is hard, since it is tempting to assume that networks, processes and clocks are more reliable than they are.</p>
+  </section>
+
+  <section id="runs" data-nav="Two runs">
+    <h2>He builds two runs in which both clients hold the lock</h2>
+    <p>To make the timing claim concrete he walks through two scenarios on five Redis nodes, A to E, and two clients. These are constructed cases, not failures he observed. In the first, a clock on one Redis node jumps forward.</p>
+    <p class="cue" data-l="Watch"><span>node C, the only node both clients reached.</span></p>
+    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 346" role="img" aria-label="Five Redis nodes A to E in a row. Client 1 holds the lock on A, B and C. The clock on C jumps forward so its lock expires early, and client 2 then takes the lock on C, D and E. Both clients believe they hold the lock."><rect class="n flow" x="170" y="34" width="360" height="40" rx="10"/><text class="t c" x="350" y="59">Client 1 holds the lock on A, B and C</text><rect class="n ok" x="170" y="108" width="100" height="56" rx="10"/><text class="tm c" x="220" y="142">A</text><rect class="n ok" x="300" y="108" width="100" height="56" rx="10"/><text class="tm c" x="350" y="142">B</text><rect class="n warn" x="430" y="108" width="100" height="56" rx="10"/><text class="tm c" x="480" y="142">C</text><rect class="n ok" x="560" y="108" width="100" height="56" rx="10"/><text class="tm c" x="610" y="142">D</text><rect class="n ok" x="690" y="108" width="100" height="56" rx="10"/><text class="tm c" x="740" y="142">E</text><text class="ts c" x="285" y="190">only client 1 reached these</text><text class="ts tw c" x="480" y="190">clock jumps forward,</text><text class="ts tw c" x="480" y="208">lock expires early</text><text class="ts c" x="675" y="190">only client 2 reached these</text><rect class="n flow" x="430" y="236" width="360" height="40" rx="10"/><text class="t c" x="610" y="261">Client 2 holds the lock on C, D and E</text><text class="t tf" x="170" y="322">Both clients now believe they hold the lock.</text></svg></div>
+<div class="legend"><span><i class="flow"></i>A client's lock</span><span><i class="warn"></i>Node whose clock jumped</span><span><i class="ok"></i>Node working normally</span></div>
+<figcaption><b>Overlapping majorities.</b> Node C is the one node both clients reached. Three of five nodes each is this page's reading of "majority" for five nodes. The scenario is constructed in the post, not observed.</figcaption></figure>
+    <p>He notes that a crash of C before it writes the lock to disk, followed by an immediate restart, would have the same effect. Redlock's documentation recommends delaying restarts by at least the longest lock lifetime, but he points out that this delay again relies on measuring time, and would fail if the clock jumps.</p>
+    <p>The second run needs no clock fault, for readers who trust their NTP setup. Client 1 asks all five nodes for the lock and then enters a stop-the-world pause while the replies are still in flight. Every lock expires, client 2 takes the lock on all five nodes, and client 1 wakes to find replies waiting in its kernel's network buffers that say it got the lock. Both clients believe they hold it. Redis being written in C does not help, he says, because the pause is in the client. To make this safe, he says, you must stop client 1 from doing anything under the lock after client 2 has it, for example with fencing. A long network delay could do the same as a pause. He wonders whether a TCP user timeout much shorter than the lock lifetime would drop the delayed packets, but says he would have to study the TCP implementation to know, and that it would bring accuracy of time measurement back in.</p>
+  </section>
+
+  <section id="verdict" data-nav="Verdict">
+    <h2>His verdict depends on what the lock is for, and neither answer is Redlock</h2>
+    <p>His summary is that Redlock is, in <a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">his phrase</a>, &ldquo;neither fish nor fowl&rdquo;: it costs too much for an efficiency lock and is not safe enough for a correctness lock, because of its timing assumptions and its lack of fencing tokens. What he recommends instead depends on the purpose.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>If the lock is for</th><th>He recommends</th><th>His reason</th></tr></thead>
+      <tbody>
+      <tr><td>Efficiency</td><td>The plain single-node Redis lock: a conditional set-if-not-exists to take it, an atomic delete-if-value-matches to release it. Say clearly in the code that locks are approximate. Do not build a five-node cluster.</td><td>Occasional failure is cheap, and a single instance makes the approximation obvious.</td></tr>
+      <tr><td>Correctness</td><td>A real consensus system such as ZooKeeper, perhaps through a Curator lock recipe. At the least, a database with reasonable transactional guarantees. Enforce fencing tokens on every access to the resource.</td><td>Timing cannot be trusted, so he wants a proper consensus system plus fencing at the resource.</td></tr>
+      </tbody></table></div>
+    <p><b>Update, 9 Feb 2016.</b> The next day he added that Redlock's author, Salvatore Sanfilippo, had posted a rebuttal. Kleppmann says it makes some good points, that he stands by his conclusions, and that he may write a follow-up. He urges readers to form their own opinions and to consult his references, many of which have had academic peer review, which he notes neither blog post has had.</p>
+  </section>
+
+  <section id="status" data-nav="What is shown">
+    <h2>The case rests on argument and constructed examples, not on measurement</h2>
+    <p>Reading the post for what it demonstrates, as opposed to what it asserts, gives the picture below. None of the rows involves running Redlock.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Claim</th><th>How he supports it</th><th>What kind of support</th></tr></thead>
+      <tbody>
+      <tr><td>A lease without fencing is unsafe with any lock service</td><td>A step-by-step pause scenario, plus the HBase bug and the GitHub delay</td><td>Reasoned, with cited incidents</td></tr>
+      <tr><td>Redlock cannot produce fencing tokens</td><td>Why a random value, one counter or several counters fall short</td><td>Reasoned, and he is unsure how it could be changed</td></tr>
+      <tr><td>A clock jump breaks Redlock's safety</td><td>A five-node worked example</td><td>Constructed scenario</td></tr>
+      <tr><td>A client pause breaks Redlock's safety</td><td>A second five-node worked example</td><td>Constructed scenario</td></tr>
+      <tr><td>Redlock is unlikely to survive a Jepsen test</td><td>One sentence</td><td>His expectation, no test run</td></tr>
+      <tr><td>A single Redis node suffices for efficiency locks</td><td>A cost comparison in words</td><td>Reasoned, no data</td></tr>
+      </tbody></table></div>
+    <p class="missing">Any test or measurement of Redlock itself: none in the post.</p>
+    <p class="missing">The Redlock author's answer: not covered in the post beyond the update note.</p>
+    <p class="missing">Whether a short TCP user timeout would defuse the delayed-packet case: he says he would need to read the TCP implementation to be sure.</p>
+    <p class="missing">What changed after 2016: not checked on this page.</p>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">How to do distributed locking</a>, Martin Kleppmann, published 8 Feb 2016, update dated 9 Feb 2016. Read in full from the page's HTML, including the update note.</li>
+      <li>The post's own numbered references (leases, ZooKeeper, HBase, GitHub downtime, network reliability and consensus papers) are cited through him. This page did not open them. No outside sources were used.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

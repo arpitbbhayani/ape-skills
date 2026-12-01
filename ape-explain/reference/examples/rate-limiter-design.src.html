@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add rate limiting to the public API</title>
+<meta name="description" content="Cap each API key at a fair rate so one noisy client cannot starve the rest. A token bucket per key, held in Redis, checked at the gateway.">
+<meta name="ape-type" content="design">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Design doc · Public API · Platform · sample</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+  <header class="head">
+    <h1>Add rate limiting to the public API</h1>
+    <p class="dek">Cap each API key at a fair rate so one noisy client cannot starve the rest. A token bucket per key, held in Redis, checked at the gateway.</p>
+    <dl class="docmeta">
+      <div><dt>Status</dt><dd><span class="chip" data-s="draft">Draft</span></dd></div>
+      <div><dt>Authors</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Reviewers</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Last updated</dt><dd>2026-12-01</dd></div>
+      <div><dt>Decision needed by</dt><dd><span class="tbd">TBD</span></dd></div>
+    </dl>
+    <div class="facts">
+      <div class="fact"><b>10 / s</b><span>Proposed default sustained rate per key</span></div>
+      <div class="fact"><b>10</b><span>Proposed default burst capacity</span></div>
+      <div class="fact"><b>1</b><span>Redis round trip per request</span></div>
+    </div>
+  </header>
+
+  <section id="tldr" data-nav="Summary">
+    <p class="aside note"><strong>This is a sample.</strong> It shows what ape-explain produces for a design doc. The product, numbers and gaps are illustrative. <span class="tbd">TBD</span> marks what a real author must fill in.</p>
+    <div class="tldr wide">
+      <div><b>Problem</b><p>One client's burst can slow everyone. There is no per-key limit today. <span class="model">assumption</span></p></div>
+      <div><b>Proposal</b><p>A token bucket per API key in Redis, checked at the gateway. Over-limit requests get 429 with Retry-After.</p></div>
+      <div><b>Ask</b><p>Approve the algorithm and the shadow-mode rollout. Per-plan limits can follow.</p></div>
+    </div>
+    <div class="decision wide">
+      <b>Decision</b>
+      <p class="s">Use a token bucket per API key, with state in Redis.</p>
+      <ul><li>Constant state per key: two numbers.</li><li>One Redis call per request.</li><li>Allows short bursts, which real clients need, and still caps the sustained rate.</li></ul>
+      <p class="revisit"><b>Revisit if</b>we need exact limits across several regions at once.</p>
+    </div>
+  </section>
+
+  <section id="context" data-nav="Context">
+    <h2>Without a per-key limit, one noisy client takes the capacity</h2>
+    <ul class="rules">
+      <li><strong>Today:</strong> any key can send as fast as it likes. <span class="model">assumption</span></li>
+      <li><strong>Effect:</strong> a burst from one key slows requests for all keys.</li>
+      <li><strong>Evidence needed:</strong> real traffic shares per key. <span class="tbd">TBD: measure</span></li>
+    </ul>
+    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 230" role="img" aria-label="Shared capacity split between one noisy client and everyone else, before and after a per-key limit. Illustrative."><text class="tk" x="250" y="18">Share of API capacity, illustrative</text><text class="t" x="0" y="53">Without a limit</text><text class="ts" x="0" y="72">one client bursts</text><rect class="n fault" x="250" y="34" width="476" height="46" rx="6"/><text class="tm c" x="488" y="62">noisy client 70%</text><rect class="n flow" x="730.0" y="34" width="204" height="46" rx="6"/><text class="tm c" x="832" y="62">everyone else 30%</text><text class="t" x="0" y="135">With a per-key limit</text><text class="ts" x="0" y="154">burst is capped</text><rect class="n warn" x="250" y="116" width="170" height="46" rx="6"/><text class="tm c" x="335" y="144">noisy 25%</text><rect class="n ok" x="424.0" y="116" width="510" height="46" rx="6"/><text class="tm c" x="679" y="144">everyone else 75%</text><text class="ts" x="250" y="200">Split is made up to show the idea. Real shares: <tspan class="tf">TBD, measure</tspan></text></svg></div>
+      <figcaption><b>The problem and the goal.</b> Illustrative split. Replace with measured traffic before review.</figcaption></figure>
+  </section>
+
+  <section id="goals" data-nav="Goals">
+    <h2>What this does, and what it does not</h2>
+    <div class="goals wide">
+      <div class="g"><h3>Goals</h3><ul>
+        <li>Give each API key a fair, predictable limit.</li>
+        <li>Tell clients where they stand with response headers.</li>
+        <li>Add at most 5 ms to p99 latency. <span class="model">proposed target</span></li>
+        <li>Make limits visible: metrics and a dashboard.</li></ul></div>
+      <div class="ng"><h3>Non-goals</h3><ul>
+        <li>Billing or monthly quotas.</li>
+        <li>Protection from network-level attacks.</li>
+        <li>Exact limits across regions in v1.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="background" data-nav="Background">
+    <h2>Three ideas the design leans on</h2>
+    <div class="concepts wide"><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="A bucket that refills at a steady rate; each request removes one token"><path class="n" d="M110 20V92H170V20" style="fill:none"/><rect class="n ok" x="111" y="52" width="58" height="39" rx="2"/><path class="e ok" d="M60 36H104"/><text class="ts" x="8" y="30">refill 10/s</text><path class="e fault" d="M176 84H224"/><text class="ts" x="180" y="106">1 per request</text><text class="tk c" x="140" y="14">capacity = burst</text></svg><h4>Token bucket</h4><p>Each key has a bucket that refills at a steady rate up to a capacity. A request takes one token. No token, no entry.</p></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="A counter that resets to zero at each window boundary"><g ><rect class="n flow" x="14" y="34" width="120" height="40" rx="10"/><text class="tm c" x="74.0" y="59.0">window 1</text></g><g ><rect class="n flow" x="146" y="34" width="120" height="40" rx="10"/><text class="tm c" x="206.0" y="59.0">window 2</text></g><path class="bnd" d="M140 20V90"/><text class="ts c" x="140" y="106">counter resets here</text><text class="tm c" x="74" y="58" style="display:none"></text></svg><h4>Fixed window</h4><p>Count requests per clock window, such as one second. The counter resets at each boundary.</p></div><div class="concept"><svg viewBox="0 0 280 118" role="img" aria-label="Client sends a request and receives 429 with a Retry-After header"><g ><rect class="n " x="10" y="34" width="70" height="40" rx="10"/><text class="tm c" x="45.0" y="59.0">Client</text></g><g ><rect class="n flow" x="190" y="34" width="80" height="40" rx="10"/><text class="tm c" x="230.0" y="59.0">API</text></g><path class="e" d="M84 46H186"/><path class="e fault" d="M186 62H84"/><text class="tm c" x="135" y="96" style="fill:var(--fault)">429 + Retry-After: 2</text></svg><h4>429 and Retry-After</h4><p>HTTP 429 means too many requests. The Retry-After header tells the client how long to wait.</p></div></div>
+    <h3>Terms</h3>
+    <dl class="terms wide"><div><dt>Burst</dt><dd>Many requests in a very short time.</dd></div><div><dt>Sustained rate</dt><dd>Requests per second averaged over a long period.</dd></div><div><dt>Fail open</dt><dd>If the limiter breaks, let traffic through.</dd></div><div><dt>Fail closed</dt><dd>If the limiter breaks, reject traffic.</dd></div><div><dt>p99</dt><dd>The latency 99 in 100 requests beat.</dd></div></dl>
+  </section>
+
+  <section id="design" data-nav="Design">
+    <h2>The gateway asks Redis for one token per request</h2>
+    <p class="cue" data-l="Watch"><span>the arrow out of the gateway. It goes to the service at step 3 and back to the client at step 4.</span></p>
+    <figure class="fig stepper wide" id="flow"><div class="stage fig-scroll"><svg viewBox="0 0 960 390" role="img" aria-label="Four-step request flow: request with key, take a token from Redis, forward if allowed, or reject with 429"><rect class="n" x="45" y="88" width="130" height="64" rx="12"/><text class="t c" x="110" y="118">Client</text><text class="ts c" x="110" y="137">API caller</text><rect class="n flow" x="310" y="70" width="200" height="100" rx="12" style="stroke-width:2.4"/><text class="t c" x="410" y="118">API gateway</text><text class="ts c" x="410" y="137">rate-limit check</text><rect class="n" x="715" y="88" width="150" height="64" rx="12"/><text class="t c" x="790" y="118">Service</text><text class="ts c" x="790" y="137">the real API</text><use href="#i-db" class="ic " x="380" y="238" width="60" height="60"/><text class="t c" x="410" y="316">Redis</text><text class="ts c" x="410" y="334">bucket per key</text><g data-s="1"><path class="e flow" d="M175 100L309 100"/><text class="ts c" x="242" y="91">request + key</text></g><g data-s="2"><path class="e flow" d="M392 170L392 235"/><path class="e flow" d="M428 236L428 169"/><text class="ts" x="452" y="208">take 1 token, atomically</text><text class="ts" x="452" y="228">reply: tokens left</text></g><g data-at="3"><path class="e ok" d="M510 120L714 120"/><text class="ts c" x="612" y="111">forward + rate headers</text></g><g data-at="4"><path class="e fault" d="M310 148L174 148"/><text class="ts c" x="242" y="170">429 + Retry-After</text></g><text data-at="1" class="t tb" x="30" y="372">A request arrives with an API key.</text><text data-at="2" class="t tb" x="30" y="372">The gateway takes one token from that key's bucket.</text><text data-at="3" class="t tg" x="30" y="372">A token was left: forwarded to the service.</text><text data-at="4" class="t tf" x="30" y="372">The bucket was empty: rejected with 429.</text></svg></div>
+<ol class="cap"><li><strong>Request arrives with a key.</strong><span>The gateway reads the API key from the request.</span></li><li><strong>One token is taken from that key's bucket.</strong><span>One Redis call checks and updates the bucket atomically. The bucket is per key, so keys never share tokens.</span></li><li><strong>If a token was left, the request goes through.</strong><span>The response carries how many tokens remain.</span></li><li><strong>If the bucket was empty, it is rejected.</strong><span>The client gets 429 and a Retry-After value. The service never sees the request.</span></li></ol><div class="legend"><span><i class="flow"></i>component</span><span><i class="ok"></i>allowed path</span><span><i class="fault"></i>rejected path</span></div><figcaption><b>Request path.</b> One Redis script call decides. Click any step to jump to it.</figcaption></figure>
+    <h3>The check, as one atomic script</h3>
+    <div class="wide"><pre class="code"><span class="c">-- one atomic script per request, run inside Redis</span>
+bucket = <b>HGETALL</b> rl:{api_key}                 <span class="c">-- tokens, last_refill_ms</span>
+now    = <b>TIME</b>()                               <span class="c">-- Redis clock, not the gateway's</span>
+tokens = min(capacity, bucket.tokens + rate * (now - bucket.last) / 1000)
+if tokens >= 1:
+    <b>HSET</b> rl:{api_key} tokens (tokens - 1) last now
+    return ALLOW, floor(tokens - 1)
+else:
+    return DENY, ceil((1 - tokens) / rate)           <span class="c">-- seconds for Retry-After</span></pre></div>
+    <p class="aside">Limits per plan are configuration: rate and capacity per key. Values <span class="tbd">TBD</span>.</p>
+  </section>
+
+  <section id="algorithm" data-nav="Algorithm">
+    <h2>At a window edge, a fixed window lets twice the limit through</h2>
+    <ul class="rules">
+      <li>The limit is 10 requests per second for all three algorithms.</li>
+      <li>Fixed window forgets everything at each boundary, so two bursts either side of it both pass.</li>
+    </ul>
+    <p class="cue" data-l="Try"><span>leave the gap at 200 ms and move the burst size. Then set the gap to 0.</span></p>
+    <figure class="fig wide"><div class="live" id="rl"><div class="panel">
+ <label>Burst size <span class="read"><output id="rnv">10</output><small>requests</small></span><input id="rn" type="range" min="5" max="30" step="1" value="10" aria-label="Requests per burst"></label>
+ <label>Gap between bursts <span class="read"><output id="rgv">200</output><small>ms</small></span><input id="rg" type="range" min="0" max="800" step="50" value="200" aria-label="Gap between the two bursts in milliseconds"></label>
+ <div class="status" id="rst" role="status"></div></div>
+ <div class="fig-scroll"><svg viewBox="0 0 960 350" role="img" aria-label="For each of three algorithms, how many of two bursts of requests are let through, on a two second timeline with a window edge at one second."><g id="rrows"></g></svg></div></div>
+      <p class="toyrules"><b>How it works.</b> Two bursts of the chosen size arrive, the first at 0.9 s and the second after the gap. Limit 10 per second. The token bucket holds 10 tokens and refills 10 per second. The sliding log keeps every accepted timestamp from the last second. Green bars were let through, dashed bars were rejected.</p>
+      <figcaption><b>A simulation of the three algorithms,</b> not a benchmark. The bursts and numbers are chosen to show the window-edge case.</figcaption></figure>
+    <p><b>What it shows, if you never touch the sliders:</b> two bursts of 10, 200 ms apart across the window edge, let 20 requests through in 200 ms with a fixed window, 12 with a token bucket and 10 with a sliding log. Away from the edge, all three agree.</p>
+    <div class="snaps wide"><div class="snap bad"><h4>Two bursts of 10, 200 ms apart</h4><span class="v">Straddling the window edge: they differ</span><svg viewBox="0 0 420 190" role="img" aria-label="Accepted and rejected requests per algorithm for two bursts of 10 requests 200 ms apart"><text class="tm" x="0" y="34">Fixed</text><text class="tk" x="0" y="50">peak 20</text><path class="rail" d="M80 52H395"/><rect class="n ok" x="208" y="28" width="14" height="24" rx="2"/><rect class="n ok" x="238" y="28" width="14" height="24" rx="2"/><text class="tm" x="0" y="92">Sliding</text><text class="tk" x="0" y="108">peak 10</text><path class="rail" d="M80 110H395"/><rect class="n ok" x="208" y="86" width="14" height="24" rx="2"/><rect class="n down" x="238" y="86" width="14" height="24" rx="2"/><text class="tm" x="0" y="150">Token</text><text class="tk" x="0" y="166">peak 12</text><path class="rail" d="M80 168H395"/><rect class="n ok" x="208" y="144" width="14" height="24" rx="2"/><rect class="n ok" x="238" y="163" width="14" height="5" rx="2"/><rect class="n down" x="238" y="144" width="14" height="19" rx="2"/><path class="bnd" d="M230 8V176"/><text class="tk c" x="230" y="188">1 s edge</text></svg></div><div class="snap good"><h4>Both bursts at the same instant</h4><span class="v">Inside one window: they agree</span><svg viewBox="0 0 420 190" role="img" aria-label="Accepted and rejected requests per algorithm for two bursts of 10 requests 0 ms apart"><text class="tm" x="0" y="34">Fixed</text><text class="tk" x="0" y="50">peak 10</text><path class="rail" d="M80 52H395"/><rect class="n ok" x="208" y="28" width="14" height="24" rx="2"/><rect class="n down" x="208" y="4" width="14" height="24" rx="2"/><text class="tm" x="0" y="92">Sliding</text><text class="tk" x="0" y="108">peak 10</text><path class="rail" d="M80 110H395"/><rect class="n ok" x="208" y="86" width="14" height="24" rx="2"/><rect class="n down" x="208" y="62" width="14" height="24" rx="2"/><text class="tm" x="0" y="150">Token</text><text class="tk" x="0" y="166">peak 10</text><path class="rail" d="M80 168H395"/><rect class="n ok" x="208" y="144" width="14" height="24" rx="2"/><rect class="n down" x="208" y="120" width="14" height="24" rx="2"/><path class="bnd" d="M230 8V176"/><text class="tk c" x="230" y="188">1 s edge</text></svg></div></div>
+    <h3>Options compared</h3>
+    <div class="tblwrap wide"><table class="tbl matrix"><thead><tr><th>Criterion</th><th>Fixed window</th><th>Sliding log</th><th class="pick">Token bucket (chosen)</th></tr></thead><tbody><tr><td>Burst at a window edge</td><td data-v="bad">Up to 2x the limit</td><td data-v="good">Never above the limit</td><td data-v="ok" class="pick">Capacity plus refill, bounded</td></tr><tr><td>State per key</td><td data-v="good">One counter</td><td data-v="bad">One timestamp per request</td><td data-v="good" class="pick">Two numbers</td></tr><tr><td>Redis calls per request</td><td data-v="good">1</td><td data-v="ok">2 to 3</td><td data-v="good" class="pick">1 (one script)</td></tr><tr><td>Simplicity</td><td data-v="good">INCR and EXPIRE</td><td data-v="ok">Sorted set bookkeeping</td><td data-v="ok" class="pick">Needs an atomic script</td></tr><tr><td>Lets a client save up for a burst</td><td data-v="bad">No</td><td data-v="bad">No</td><td data-v="good" class="pick">Yes, by design</td></tr></tbody></table></div><div class="matrixkey"><span>● good</span><span>◐ acceptable</span><span>○ weak</span><span>Assessed by the authors, not benchmarked.</span></div>
+  </section>
+
+  <section id="rollout" data-nav="Rollout">
+    <h2>Measure first, reject last</h2>
+    <ol class="phases wide"><li><b>Shadow</b><span class="when"><span class="tbd">TBD: dates</span></span>Count and log would-be 429s. Reject nothing.<em class="gate">Exit when: false-block rate is acceptable <span class="tbd">TBD: threshold</span></em></li><li><b>Warn</b><span class="when"><span class="tbd">TBD: dates</span></span>Send rate-limit headers. Still reject nothing.<em class="gate">Exit when: clients have had notice <span class="tbd">TBD: period</span></em></li><li><b>Enforce new keys</b><span class="when"><span class="tbd">TBD: dates</span></span>Reject over-limit requests for keys created after launch.<em class="gate">Exit when: no support escalations from new keys</em></li><li><b>Enforce all</b><span class="when"><span class="tbd">TBD: dates</span></span>Same rule for every key. Overrides stay available.<em class="gate">Done when: dashboards and alerts are owned</em></li></ol>
+  </section>
+
+  <section id="risks" data-nav="Risks">
+    <h2>What could go wrong and what we do about it</h2>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead><tbody><tr><td>Redis is slow or down</td><td>Medium</td><td>High</td><td>Fail open and alert. Time-box Redis calls. <span class="tbd">TBD: timeout value</span></td></tr><tr><td>A hot key overloads one Redis shard</td><td>Low</td><td>Medium</td><td>Watch per-key call rate. Shard by key hash.</td></tr><tr><td>A wrong limit blocks a paying customer</td><td>Medium</td><td>High</td><td>Shadow mode first. Per-key override. Dashboard of 429s by key.</td></tr><tr><td>Clients retry 429s immediately and make it worse</td><td>Medium</td><td>Medium</td><td>Send Retry-After. Document backoff with jitter.</td></tr><tr><td>Clock differences between gateways</td><td>Low</td><td>Low</td><td>Use the Redis server clock inside the script.</td></tr></tbody></table></div>
+  </section>
+
+  <section id="questions" data-nav="Open questions">
+    <h2>Four things we have not decided</h2>
+    <ul class="qs"><li><span>What are the per-plan rate and burst values?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needed before: Phase 3</small></li><li><span>Fail open or fail closed when Redis is down?</span><span class="chip" data-s="proposed">Proposed: fail open</span><small>Owner: <span class="tbd">TBD</span> · Needs security review</small></li><li><span>Do we need limits shared across regions?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Out of scope for v1</small></li><li><span>Should limits also apply per endpoint?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li></ul>
+  </section>
+
+  <section id="sources">
+    <h2>Related reading</h2>
+    <ul class="sources">
+      <li><a href="https://en.wikipedia.org/wiki/Token_bucket">Token bucket (Wikipedia)</a></li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc6585">RFC 6585: 429 Too Many Requests</a></li>
+      <li><a href="https://www.rfc-editor.org/rfc/rfc9110#field.retry-after">RFC 9110: Retry-After</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+{{RUNTIME_JS}}
+</script>
+<script>
+(function(){
+  var root=document.getElementById('rl');if(!root)return;
+  var L=10,WIN=1000,CAP=10,RATE=10;
+  function compute(N,gap){
+    var times=[900,900+gap],cnt={},fx=[],log=[],sl=[],tok=CAP,last=0,tb=[];
+    times.forEach(function(t){var w=Math.floor(t/WIN),c=cnt[w]||0,a=Math.min(N,Math.max(0,L-c));cnt[w]=c+a;fx.push([a,N-a])});
+    times.forEach(function(t){log=log.filter(function(x){return x>t-WIN});var a=Math.min(N,Math.max(0,L-log.length));for(var i=0;i<a;i++)log.push(t);sl.push([a,N-a])});
+    times.forEach(function(t){tok=Math.min(CAP,tok+RATE*(t-last)/1000);last=t;var a=Math.min(N,Math.floor(tok+1e-9));tok-=a;tb.push([a,N-a])});
+    function peak(r){return gap<=200?r[0][0]+r[1][0]:Math.max(r[0][0],r[1][0])}
+    return{times:times,rows:[{k:'Fixed window',r:fx,p:peak(fx)},{k:'Sliding log',r:sl,p:peak(sl)},{k:'Token bucket',r:tb,p:peak(tb)}]};
+  }
+  window.__rlCompute=compute;
+  var nI=document.getElementById('rn'),gI=document.getElementById('rg'),nV=document.getElementById('rnv'),gV=document.getElementById('rgv'),st=document.getElementById('rst'),g=document.getElementById('rrows');
+  var X=function(t){return 190+t*.37},SC=3.2,BASE=[112,212,312];
+  function draw(){
+    var N=+nI.value,gap=+gI.value;nV.textContent=N;gV.textContent=gap;
+    var c=compute(N,gap),h='';
+    c.rows.forEach(function(row,i){
+      var b=BASE[i];
+      h+='<text class="t" x="20" y="'+(b-62)+'">'+row.k+'</text><text class="tm" x="20" y="'+(b-42)+'">peak '+row.p+' in 200 ms</text>';
+      h+='<path class="rail" d="M190 '+b+'H930"/>';
+      var merged=gap===0;
+      var bursts=merged?[[row.r[0][0]+row.r[1][0],row.r[0][1]+row.r[1][1],c.times[0]]]:row.r.map(function(r,j){return[r[0],r[1],c.times[j]]});
+      bursts.forEach(function(q,bi){
+        var x=X(q[2])-13,ah=q[0]*SC,rh=q[1]*SC,anc=merged?'middle':(bi===0?'end':'start'),lx=merged?x+13:(bi===0?x+26:x);
+        if(ah)h+='<rect class="n ok" x="'+x+'" y="'+(b-ah)+'" width="26" height="'+ah+'" rx="3"/>';
+        if(rh)h+='<rect class="n down" x="'+x+'" y="'+(b-ah-rh)+'" width="26" height="'+rh+'" rx="3"/>';
+        h+='<text class="ts" text-anchor="'+anc+'" x="'+lx+'" y="'+(b-ah-rh-6)+'">'+q[0]+' in'+(q[1]?' · '+q[1]+' out':'')+'</text>';
+      });
+    });
+    h+='<path class="bnd" d="M'+X(1000)+' 24V322"/><text class="tk c" x="'+X(1000)+'" y="16">1 s window edge</text><path class="rail" d="M190 322H930"/>';
+    [0,500,1000,1500,2000].forEach(function(t){h+='<path class="rail" d="M'+X(t)+' 322v6"/><text class="tk c" x="'+X(t)+'" y="344">'+(t/1000)+' s</text>'});
+    g.innerHTML=h;
+    var p=c.rows;
+    st.className='status '+(p[0].p>p[2].p?'bad':'good');
+    st.textContent='Most let through in any 200 ms: fixed window '+p[0].p+', token bucket '+p[2].p+', sliding log '+p[1].p+'. The limit is '+L+' per second.';
+  }
+  nI.addEventListener('input',draw);gI.addEventListener('input',draw);draw();
+})();
+
+</script>
+</body>
+</html>

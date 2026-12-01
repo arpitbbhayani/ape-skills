@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How bits per key and hash functions set a Bloom filter's false positive rate</title>
+<meta name="description" content="The false positive rate of a Bloom filter is the share of bits set, raised to the number of hash functions. Bits per key decide how full the array gets.">
+<meta name="ape-type" content="explainer">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Explainer · Bloom filter false positive rate · for engineers who use one through a database</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>A Bloom filter's false positive rate is the share of bits set, raised to the number of hash functions</h1>
+    <p class="dek">If your database has a bits-per-key or false-positive setting, this is the arithmetic behind it. Bits per key decide how full the filter gets. The number of hash functions decides how many of those bits a lookup must find set. At 10 bits per key the best choice is 7 hash functions, which gives a rate of 0.82% by the standard formula, a close approximation. Written for engineers who use a Bloom filter through a database and have never opened one.</p>
+    <div class="facts">
+      <div class="fact"><b>0.82%</b><span>false positive rate at 10 bits per key and 7 hash functions. Derived from the standard formula.</span></div>
+      <div class="fact"><b>0.69</b><span>best number of hash functions for each bit per key. It is ln 2, the natural logarithm of 2. From Wikipedia.</span></div>
+      <div class="fact"><b>38%</b><span>cut in the rate for each extra bit per key, if k could track it as a fraction. Derived from the formula.</span></div>
+    </div>
+  </header>
+
+  <section id="idea">
+    <p class="lede">The whole mechanism in one row:</p>
+    <ol class="recap wide">
+      <li><b>Size</b>The filter is a bit array. Bits per key is its length divided by the number of keys it holds.</li>
+      <li><b>Add</b>Each key is hashed k times, once per hash function. Each hash picks one bit and sets it to 1.</li>
+      <li data-k="warn"><b>Fill</b>After all keys, a share of the bits is 1. More hash functions or fewer bits per key raise that share.</li>
+      <li><b>Look up</b>A lookup hashes the key the same k ways and reads those k bits. Any 0 means the key was never added.</li>
+      <li data-k="fault"><b>False positive</b>A key that was never added finds all k bits set by other keys. Chance: that share, raised to k.</li>
+    </ol>
+  </section>
+
+  <section id="why" data-nav="Why it exists">
+    <h2>Your database asks the filter before it reads a file</h2>
+    <p>Storage engines such as RocksDB and Cassandra keep data in many files on disk. A read for one key would have to check file after file. To avoid that, a file can carry a Bloom filter (in RocksDB, when a filter policy is set): a small bit array that answers one question about a key, "could this file contain it?" The RocksDB wiki says the filter tells whether a key "may exist" or "definitely does not exist" in the file. The Cassandra documentation puts it the same way: the data definitely does not exist in the given file, or it probably does.</p>
+    <p>The filter is never wrong when it says no. It is sometimes wrong when it says maybe, and that wrong maybe is a <b>false positive</b>: the database reads the file and finds nothing. The false positive rate is the share of lookups for absent keys that end this way. Two numbers set it: bits per key and the number of hash functions.</p>
+    <div class="wide"><dl class="terms">
+      <div><dt>Bit array</dt><dd>A row of m bits, all 0 when the filter is created. It is the whole filter. No keys are stored in it.</dd></div>
+      <div><dt>Hash function</dt><dd>A function that turns a key into a position in the bit array. The same key always gets the same position. Different keys land on positions that look random.</dd></div>
+      <div><dt>k</dt><dd>The number of hash functions. Each key sets k bits when added, and a lookup reads k bits. The RocksDB wiki calls each read a probe.</dd></div>
+      <div><dt>Bits per key</dt><dd>The array length m divided by the number of keys n. Ten bits per key means a filter for one million keys is ten million bits long, which works out to 1.25 MB.</dd></div>
+      <div><dt>Fill</dt><dd>This page's word for the share of bits that are 1 after every key has been added.</dd></div>
+    </dl></div>
+  </section>
+
+  <section id="mechanism" data-nav="How a lookup works">
+    <h2>A lookup says no as soon as one probed bit is 0</h2>
+    <p>Adding a key and looking one up use the same k hash functions. Adding sets the k bits. Looking up reads them. A key that was added will always find its own bits set, which is why the filter never misses a stored key. A key that was never added can only pass if other keys happened to set all k of its bits.</p>
+    <p class="cue" data-l="Watch"><span>bit 9 at step 3, and which keys set the three bits that fool the lookup at step 4.</span></p>
+    <figure class="fig stepper wide" id="fig-lookup"><div class="stage fig-scroll"><svg viewBox="0 0 960 306" role="img" aria-label="A 16-bit array with 3 hash functions. Adding apple sets bits 1, 6 and 11. Adding mango sets bits 3, 6 and 13. Looking up kiwi, which was never added, probes bits 3, 9 and 13, finds bit 9 is 0 and answers definitely not stored. Looking up plum, also never added, probes bits 1, 3 and 11, finds all three set by apple and mango, and answers maybe stored, which is a false positive."><text class="t" x="40" y="26" data-at="1">Adding a key sets 3 bits.</text><text class="t" x="40" y="26" data-at="2">A second key sets 3 more. Bit 6 was already 1.</text><text class="t tg" x="40" y="26" data-at="3">A lookup that finds one 0 is a certain no.</text><text class="t tf" x="40" y="26" data-at="4">A lookup that finds only 1s is a maybe. This one is wrong.</text><g data-at="1"><rect class="n" x="380" y="50" width="200" height="52" rx="10"/><text class="t c" x="480" y="74">add apple</text><text class="ts" x="480" y="93" text-anchor="middle">3 hash functions</text><path class="e flow" d="M440 106V124H194V165"/><path class="e flow" d="M480 106V142H414V165"/><path class="e flow" d="M520 106V124H634V165"/><text class="ts" x="596" y="96">sets</text></g><g data-at="2"><rect class="n" x="380" y="50" width="200" height="52" rx="10"/><text class="t c" x="480" y="74">add mango</text><text class="ts" x="480" y="93" text-anchor="middle">3 hash functions</text><path class="e flow" d="M440 106V124H282V165"/><path class="e flow" d="M480 106V142H414V165"/><path class="e flow" d="M520 106V124H722V165"/><text class="ts" x="596" y="96">sets</text></g><g data-at="3"><rect class="n" x="380" y="50" width="200" height="52" rx="10"/><text class="t c" x="480" y="74">look up kiwi</text><text class="ts" x="480" y="93" text-anchor="middle">never added</text><path class="e " d="M440 106V124H282V165"/><path class="e " d="M480 106V142H546V165"/><path class="e " d="M520 106V124H722V165"/><text class="ts" x="596" y="96">probes</text></g><g data-at="4"><rect class="n" x="380" y="50" width="200" height="52" rx="10"/><text class="t c" x="480" y="74">look up plum</text><text class="ts" x="480" y="93" text-anchor="middle">never added</text><path class="e " d="M440 106V124H194V165"/><path class="e " d="M480 106V142H282V165"/><path class="e " d="M520 106V124H634V165"/><text class="ts" x="596" y="96">probes</text></g><text class="tk" x="40" y="197">Bit array</text><g><rect class="n" x="130" y="170" width="40" height="44" rx="6"/><text class="tm c" x="150" y="197" text-anchor="middle">0</text></g><g><rect class="n flow" x="174" y="170" width="40" height="44" rx="6"/><text class="tm c" x="194" y="197" text-anchor="middle">1</text></g><g><rect class="n" x="218" y="170" width="40" height="44" rx="6"/><text class="tm c" x="238" y="197" text-anchor="middle">0</text></g><g data-at="1"><rect class="n" x="262" y="170" width="40" height="44" rx="6"/><text class="tm c" x="282" y="197" text-anchor="middle">0</text></g><g data-s="2"><rect class="n flow" x="262" y="170" width="40" height="44" rx="6"/><text class="tm c" x="282" y="197" text-anchor="middle">1</text></g><g><rect class="n" x="306" y="170" width="40" height="44" rx="6"/><text class="tm c" x="326" y="197" text-anchor="middle">0</text></g><g><rect class="n" x="350" y="170" width="40" height="44" rx="6"/><text class="tm c" x="370" y="197" text-anchor="middle">0</text></g><g><rect class="n flow" x="394" y="170" width="40" height="44" rx="6"/><text class="tm c" x="414" y="197" text-anchor="middle">1</text></g><g><rect class="n" x="438" y="170" width="40" height="44" rx="6"/><text class="tm c" x="458" y="197" text-anchor="middle">0</text></g><g><rect class="n" x="482" y="170" width="40" height="44" rx="6"/><text class="tm c" x="502" y="197" text-anchor="middle">0</text></g><g data-at="1 2 4"><rect class="n" x="526" y="170" width="40" height="44" rx="6"/><text class="tm c" x="546" y="197" text-anchor="middle">0</text></g><g data-at="3"><rect class="n ok" x="526" y="170" width="40" height="44" rx="6"/><text class="tm c" x="546" y="197" text-anchor="middle">0</text></g><g><rect class="n" x="570" y="170" width="40" height="44" rx="6"/><text class="tm c" x="590" y="197" text-anchor="middle">0</text></g><g><rect class="n flow" x="614" y="170" width="40" height="44" rx="6"/><text class="tm c" x="634" y="197" text-anchor="middle">1</text></g><g><rect class="n" x="658" y="170" width="40" height="44" rx="6"/><text class="tm c" x="678" y="197" text-anchor="middle">0</text></g><g data-at="1"><rect class="n" x="702" y="170" width="40" height="44" rx="6"/><text class="tm c" x="722" y="197" text-anchor="middle">0</text></g><g data-s="2"><rect class="n flow" x="702" y="170" width="40" height="44" rx="6"/><text class="tm c" x="722" y="197" text-anchor="middle">1</text></g><g><rect class="n" x="746" y="170" width="40" height="44" rx="6"/><text class="tm c" x="766" y="197" text-anchor="middle">0</text></g><g><rect class="n" x="790" y="170" width="40" height="44" rx="6"/><text class="tm c" x="810" y="197" text-anchor="middle">0</text></g><g data-nocheck><text class="tk" x="150" y="232" text-anchor="middle">0</text><text class="tk" x="194" y="232" text-anchor="middle">1</text><text class="tk" x="238" y="232" text-anchor="middle">2</text><text class="tk" x="282" y="232" text-anchor="middle">3</text><text class="tk" x="326" y="232" text-anchor="middle">4</text><text class="tk" x="370" y="232" text-anchor="middle">5</text><text class="tk" x="414" y="232" text-anchor="middle">6</text><text class="tk" x="458" y="232" text-anchor="middle">7</text><text class="tk" x="502" y="232" text-anchor="middle">8</text><text class="tk" x="546" y="232" text-anchor="middle">9</text><text class="tk" x="590" y="232" text-anchor="middle">10</text><text class="tk" x="634" y="232" text-anchor="middle">11</text><text class="tk" x="678" y="232" text-anchor="middle">12</text><text class="tk" x="722" y="232" text-anchor="middle">13</text><text class="tk" x="766" y="232" text-anchor="middle">14</text><text class="tk" x="810" y="232" text-anchor="middle">15</text></g><g data-at="3"><rect class="n ok" x="290" y="250" width="380" height="42" rx="10"/><text class="t c" x="480" y="276">Bit 9 is 0: definitely not stored</text></g><g data-at="4"><rect class="n fault" x="290" y="250" width="380" height="42" rx="10"/><text class="t c" x="480" y="276">All three are 1: maybe stored (false positive)</text></g></svg></div>
+      <ol class="cap"><li><strong>Adding a key sets k bits.</strong><span>Three hash functions turn "apple" into three positions. Those bits become 1.</span></li><li><strong>Keys share bits.</strong><span>"mango" sets three positions too. One of them was already 1, so two keys have set five bits, not six.</span></li><li><strong>One 0 is a certain no.</strong><span>"kiwi" was never added. One of its three bits is still 0, so the filter answers "definitely not stored" and the database skips the file.</span></li><li><strong>All 1s is only a maybe.</strong><span>"plum" was never added either, but its three bits were set by the other two keys. The filter answers "maybe", the database reads the file and finds nothing.</span></li></ol>
+      <div class="legend"><span><i class="flow"></i>bit set to 1</span><span><i class="ok"></i>the 0 that proves a no</span><span><i class="fault"></i>false positive</span></div>
+      <figcaption><b>Add and look up on a 16-bit array.</b> Illustrative: the keys and bit positions are invented for the picture. The add and test rules are from the Wikipedia algorithm description.</figcaption>
+    </figure>
+  </section>
+
+  <section id="formula" data-nav="The formula">
+    <h2>The rate is the fill multiplied by itself once per probe</h2>
+    <p>Step 4 of the figure is a false positive in full: every probed bit was already 1. So the rate depends on two things: how likely one bit is to be 1, and how many bits must be 1 at once.</p>
+    <p>The first is the fill. Each key sets k bits in an array that has "bits per key" bits for every key, so the fill grows with k and shrinks with bits per key. Wikipedia derives the shape: one hash of one key misses a given bit with probability 1 - 1/m, a filter of n keys makes k × n such attempts, and the chance that the bit survives them all is close to e^(-kn/m) for a large array. That is e^(-k / bits per key), and the fill is what remains. The second is k itself: a lookup for an absent key reads k bits, and each is 1 with a chance equal to the fill. All k at once is the fill multiplied by itself k times.</p>
+    <div><pre class="code"><span class="c"># b = bits per key (m / n),  k = number of hash functions</span>
+<b>fill</b>                = 1 - e^(-k / b)
+<b>false positive rate</b> = fill^k = (1 - e^(-k / b))^k</pre></div>
+    <p>This is the formula on Wikipedia, written with bits per key in place of m and n. <span class="model">approximation</span> Only the ratio appears. The number of keys does not, so by this formula a filter for a thousand keys and a filter for a billion keys have the same rate at the same bits per key. Wikipedia states the same point: fewer than 10 bits per element are required for a 1% false positive probability, independent of the size or number of elements in the set.</p>
+    <p>Worked once: at 10 bits per key and 7 hash functions, the fill is 1 - e^(-0.7), which is 50.3%. A lookup for an absent key must hit a 1 seven times in a row: 0.503 multiplied by itself 7 times is 0.82%.</p>
+  </section>
+
+  <section id="tradeoff" data-nav="The trade-off">
+    <h2>More hash functions help until half the bits are set, then they hurt</h2>
+    <p>The number of hash functions pulls the rate in two directions. More probes give an absent key more chances to hit a 0. But every stored key also sets more bits, so each probe is more likely to hit a 1. With few hash functions the first effect wins. With many, the array fills up and the second wins.</p>
+    <div><ul class="rules">
+      <li><strong>The best k:</strong> Wikipedia gives the minimum at k = bits per key × ln 2, about 0.69 hash functions for each bit per key. At that point about half the bits are set, which Wikipedia describes as the array carrying the most information for its size.</li>
+      <li><strong>k must be a whole number,</strong> so the best whole k is a neighbour of that value. For 10 bits per key, 0.69 × 10 rounds to 7. A real filter need not use it: the RocksDB wiki's worked example uses 6 at 10 bits per key, where the formula gives 0.84% instead of 0.82%.</li>
+      <li><strong>Hash functions here are ideal:</strong> every position is equally likely and the k positions are independent. <span class="model">model rule</span></li>
+    </ul></div>
+    <p class="cue" data-l="Try"><span>hold bits per key at 10 and drag hash functions from 1 to 16. The rate falls, bottoms out at 7, then climbs. Then move bits per key and watch the whole curve shift.</span></p>
+    <figure class="fig wide" id="fig-live"><div class="live" id="bloom-live">
+<div class="panel">
+ <label>Bits per key <span class="read"><output id="bv">10</output><small>bits</small></span>
+  <input id="bpk" type="range" min="2" max="20" step="1" value="10" aria-label="Bits per key"></label>
+ <label>Hash functions (k) <span class="read"><output id="kv">7</output><small>per key</small></span>
+  <input id="nh" type="range" min="1" max="16" step="1" value="7" aria-label="Number of hash functions"></label>
+ <div class="meters"><span>Bits set<b id="mfill">51</b>%</span><span>Rate, formula<b id="mfp">0.82</b>%</span></div>
+ <div class="meters"><span>Rate, measured<b id="mmeas">0.77</b>%</span><span>Best k<b id="mbest">7</b></span></div>
+ <div class="status good" id="bst" role="status">7 hash functions is the best whole number for 10 bits per key.</div>
+</div>
+<div class="fig-scroll"><svg viewBox="0 0 960 384" role="img" aria-label="Top: the first 120 bits of the simulated filter, set bits drawn as squares. Bottom: false positive rate from the formula for 1 to 16 hash functions at the chosen bits per key, on a log scale, with the chosen number of hash functions and the lowest point marked."><text class="tk" x="60" y="18">First 120 bits of the filter. Square = 1, dot = 0.</text><g id="g-strip"></g><text class="tk" x="60" y="80">False positive rate by formula, log scale</text><path class="rail" d="M110 100V334H910"/><g data-nocheck><text class="tm" x="100" y="104" text-anchor="end">100%</text><text class="tm" x="100" y="151" text-anchor="end">10%</text><text class="tm" x="100" y="198" text-anchor="end">1%</text><text class="tm" x="100" y="245" text-anchor="end">0.1%</text><text class="tm" x="100" y="291" text-anchor="end">0.01%</text><text class="tm" x="100" y="338" text-anchor="end">0.001%</text><path class="rail" d="M104 100H110M104 146.8H110M104 193.6H110M104 240.4H110M104 287.2H110M104 334H110"/><text class="tm" x="140" y="354" text-anchor="middle">1</text><text class="tm" x="190" y="354" text-anchor="middle">2</text><text class="tm" x="240" y="354" text-anchor="middle">3</text><text class="tm" x="290" y="354" text-anchor="middle">4</text><text class="tm" x="340" y="354" text-anchor="middle">5</text><text class="tm" x="390" y="354" text-anchor="middle">6</text><text class="tm" x="440" y="354" text-anchor="middle">7</text><text class="tm" x="490" y="354" text-anchor="middle">8</text><text class="tm" x="540" y="354" text-anchor="middle">9</text><text class="tm" x="590" y="354" text-anchor="middle">10</text><text class="tm" x="640" y="354" text-anchor="middle">11</text><text class="tm" x="690" y="354" text-anchor="middle">12</text><text class="tm" x="740" y="354" text-anchor="middle">13</text><text class="tm" x="790" y="354" text-anchor="middle">14</text><text class="tm" x="840" y="354" text-anchor="middle">15</text><text class="tm" x="890" y="354" text-anchor="middle">16</text></g><text class="tk" x="515" y="376" text-anchor="middle">Number of hash functions (k)</text><g id="g-curve"></g></svg></div></div>
+      <p class="toyrules"><b>How the model works.</b> Every slider move rebuilds one filter from scratch. It holds 2,000 keys, so its length is 2,000 × bits per key. Each key sets k bits at positions drawn from a pseudo-random generator with a fixed seed, which stands in for ideal hash functions. "Bits set" counts the 1s in that array. "Rate, measured" then looks up 20,000 keys that were never added and reports the share that found all k bits set. "Rate, formula" and the curve are (1 - e^(-k / bits per key))^k. "Best k" is the whole number that minimises the formula. The same seed gives the same numbers on every visit.</p>
+      <figcaption><b>A model, not a database.</b> One simulated filter with ideal hash functions, next to the standard formula. Measured and formula differ a little because 20,000 lookups is a sample. Real filters such as RocksDB's use other layouts and report slightly different rates.</figcaption>
+    </figure>
+    <p><b>What it shows, if you never touch the sliders:</b> at 10 bits per key the formula gives 9.5% with 1 hash function, 0.82% with 7 and 2.7% with 16. The lowest point is where about half the bits are set. Halve the memory to 5 bits per key and the best you can do is 9.2%, with 3 hash functions.</p>
+    <div class="snaps wide">
+      <div class="snap bad"><h4>10 bits per key, 1 hash function</h4><span class="v">Too few probes. Formula rate 9.5%.</span><svg viewBox="0 0 420 96" role="img" aria-label="First 60 bits of a filter with 10 bits per key and 1 hash functions: 9.5 percent of all bits are set, and 9.6 percent of lookups for absent keys came back as maybe in this run."><circle cx="19.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="32.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="45.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="58.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="71.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="84.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="97.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="110.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="123.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="136.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="149.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="162.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="175.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="188.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="201.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="214.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="227.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="240.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="253.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="262" y="8" width="9" height="9" rx="2"/><circle cx="279.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="292.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="305.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="318.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="331.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="344.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="357.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="370.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="383.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="396.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="19.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="32.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="45.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="58.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="71.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="84.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="97.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="110.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="123.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="136.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="149.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="162.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="171" y="22" width="9" height="9" rx="2"/><circle cx="188.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="201.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="214.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="227.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="240.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="253.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="262" y="22" width="9" height="9" rx="2"/><circle cx="279.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="292.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="305.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="318.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="331.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="344.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="353" y="22" width="9" height="9" rx="2"/><circle cx="370.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="383.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="396.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n" x="15" y="50" width="390" height="12" rx="4"/><rect class="n flow" x="15" y="50" width="37.1" height="12" rx="4"/><text class="tm" x="15" y="84">9.5% of bits set, measured rate 9.6%</text></svg></div>
+      <div class="snap good"><h4>10 bits per key, 7 hash functions</h4><span class="v">The best whole k. Formula rate 0.82%.</span><svg viewBox="0 0 420 96" role="img" aria-label="First 60 bits of a filter with 10 bits per key and 7 hash functions: 51 percent of all bits are set, and 0.77 percent of lookups for absent keys came back as maybe in this run."><rect class="n flow" x="15" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="28" y="8" width="9" height="9" rx="2"/><circle cx="45.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="54" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="67" y="8" width="9" height="9" rx="2"/><circle cx="84.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="93" y="8" width="9" height="9" rx="2"/><circle cx="110.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="123.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="132" y="8" width="9" height="9" rx="2"/><circle cx="149.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="158" y="8" width="9" height="9" rx="2"/><circle cx="175.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="184" y="8" width="9" height="9" rx="2"/><circle cx="201.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="214.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="223" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="236" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="249" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="262" y="8" width="9" height="9" rx="2"/><circle cx="279.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="288" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="301" y="8" width="9" height="9" rx="2"/><circle cx="318.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="331.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="340" y="8" width="9" height="9" rx="2"/><circle cx="357.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="366" y="8" width="9" height="9" rx="2"/><circle cx="383.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="396.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="19.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="32.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="41" y="22" width="9" height="9" rx="2"/><circle cx="58.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="71.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="84.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="97.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="110.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="123.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="136.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="145" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="158" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="171" y="22" width="9" height="9" rx="2"/><circle cx="188.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="197" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="210" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="223" y="22" width="9" height="9" rx="2"/><circle cx="240.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="249" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="262" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="275" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="288" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="301" y="22" width="9" height="9" rx="2"/><circle cx="318.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="331.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="344.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="353" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="366" y="22" width="9" height="9" rx="2"/><circle cx="383.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="392" y="22" width="9" height="9" rx="2"/><rect class="n" x="15" y="50" width="390" height="12" rx="4"/><rect class="n flow" x="15" y="50" width="196.9" height="12" rx="4"/><text class="tm" x="15" y="84">51% of bits set, measured rate 0.77%</text></svg></div>
+      <div class="snap bad"><h4>10 bits per key, 16 hash functions</h4><span class="v">Array too full. Formula rate 2.7%.</span><svg viewBox="0 0 420 96" role="img" aria-label="First 60 bits of a filter with 10 bits per key and 16 hash functions: 80 percent of all bits are set, and 2.9 percent of lookups for absent keys came back as maybe in this run."><rect class="n flow" x="15" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="28" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="41" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="54" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="67" y="8" width="9" height="9" rx="2"/><circle cx="84.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="93" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="106" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="119" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="132" y="8" width="9" height="9" rx="2"/><circle cx="149.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="158" y="8" width="9" height="9" rx="2"/><circle cx="175.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="184" y="8" width="9" height="9" rx="2"/><circle cx="201.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="210" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="223" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="236" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="249" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="262" y="8" width="9" height="9" rx="2"/><circle cx="279.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="288" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="301" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="314" y="8" width="9" height="9" rx="2"/><circle cx="331.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="340" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="353" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="366" y="8" width="9" height="9" rx="2"/><circle cx="383.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="392" y="8" width="9" height="9" rx="2"/><circle cx="19.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="28" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="41" y="22" width="9" height="9" rx="2"/><circle cx="58.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="71.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="84.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="93" y="22" width="9" height="9" rx="2"/><circle cx="110.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="119" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="132" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="145" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="158" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="171" y="22" width="9" height="9" rx="2"/><circle cx="188.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="197" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="210" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="223" y="22" width="9" height="9" rx="2"/><circle cx="240.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="249" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="262" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="275" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="288" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="301" y="22" width="9" height="9" rx="2"/><circle cx="318.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="331.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="344.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="353" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="366" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="379" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="392" y="22" width="9" height="9" rx="2"/><rect class="n" x="15" y="50" width="390" height="12" rx="4"/><rect class="n flow" x="15" y="50" width="312.2" height="12" rx="4"/><text class="tm" x="15" y="84">80% of bits set, measured rate 2.9%</text></svg></div>
+      <div class="snap"><h4>5 bits per key, 3 hash functions</h4><span class="v">Half the memory, at its own best k. Formula rate 9.2%.</span><svg viewBox="0 0 420 96" role="img" aria-label="First 60 bits of a filter with 5 bits per key and 3 hash functions: 45 percent of all bits are set, and 9.2 percent of lookups for absent keys came back as maybe in this run."><rect class="n flow" x="15" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="28" y="8" width="9" height="9" rx="2"/><circle cx="45.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="54" y="8" width="9" height="9" rx="2"/><rect class="n flow" x="67" y="8" width="9" height="9" rx="2"/><circle cx="84.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="93" y="8" width="9" height="9" rx="2"/><circle cx="110.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="123.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="132" y="8" width="9" height="9" rx="2"/><circle cx="149.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="158" y="8" width="9" height="9" rx="2"/><circle cx="175.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="184" y="8" width="9" height="9" rx="2"/><circle cx="201.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="214.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="223" y="8" width="9" height="9" rx="2"/><circle cx="240.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="253.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="262" y="8" width="9" height="9" rx="2"/><circle cx="279.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="288" y="8" width="9" height="9" rx="2"/><circle cx="305.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="314" y="8" width="9" height="9" rx="2"/><circle cx="331.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="344.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="357.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="370.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><circle cx="383.5" cy="12.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="392" y="8" width="9" height="9" rx="2"/><circle cx="19.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="32.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="45.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="58.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="67" y="22" width="9" height="9" rx="2"/><circle cx="84.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="97.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="106" y="22" width="9" height="9" rx="2"/><circle cx="123.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="136.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="145" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="158" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="171" y="22" width="9" height="9" rx="2"/><circle cx="188.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="197" y="22" width="9" height="9" rx="2"/><circle cx="214.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="223" y="22" width="9" height="9" rx="2"/><circle cx="240.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="253.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="262" y="22" width="9" height="9" rx="2"/><circle cx="279.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="292.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="301" y="22" width="9" height="9" rx="2"/><circle cx="318.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="331.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n flow" x="340" y="22" width="9" height="9" rx="2"/><rect class="n flow" x="353" y="22" width="9" height="9" rx="2"/><circle cx="370.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="383.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><circle cx="396.5" cy="26.5" r="1.5" style="fill:var(--muted)"/><rect class="n" x="15" y="50" width="390" height="12" rx="4"/><rect class="n flow" x="15" y="50" width="175.8" height="12" rx="4"/><text class="tm" x="15" y="84">45% of bits set, measured rate 9.2%</text></svg></div>
+    </div>
+    <p class="aside">Snapshots are frozen runs of the same model: the first 60 bits of each filter, a bar for the share of all bits set, and the rate measured over 20,000 lookups for absent keys.</p>
+  </section>
+
+  <section id="bits" data-nav="Bits per key">
+    <h2>Each extra bit per key cuts the rate by the same factor</h2>
+    <p>Once k tracks bits per key, only one knob is left. At the best k the fill is one half, so the rate is one half raised to k, and k is 0.69 × bits per key. Each extra bit per key therefore multiplies the rate by about 0.62, a 38% cut. <span class="model">derived</span> Each tenfold drop costs about 4.8 more bits per key, a figure Wikipedia also gives. The factor is exact only if k could be a fraction. With whole k, as in the table below, it wobbles around that value. The cost is linear in memory and the gain is a constant ratio, which means the absolute gain shrinks: going from 4 to 6 bits removes about 9 lookups in 100 from the false positives, going from 16 to 20 removes fewer than 1 in 1,000.</p>
+    <div class="tblwrap wide">
+      <table class="tbl">
+        <thead><tr><th>Bits per key</th><th>Best whole k</th><th>False positive rate (formula)</th><th>Roughly</th></tr></thead>
+        <tbody>
+          <tr><td>4</td><td>3</td><td>15%</td><td>1 in 7</td></tr>
+          <tr><td>6</td><td>4</td><td>5.6%</td><td>1 in 18</td></tr>
+          <tr><td>8</td><td>6</td><td>2.2%</td><td>1 in 46</td></tr>
+          <tr><td>10</td><td>7</td><td>0.82%</td><td>1 in 120</td></tr>
+          <tr><td>12</td><td>8</td><td>0.31%</td><td>1 in 320</td></tr>
+          <tr><td>16</td><td>11</td><td>0.046%</td><td>1 in 2,200</td></tr>
+          <tr><td>20</td><td>14</td><td>0.0067%</td><td>1 in 15,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="aside">Derived on this page from the formula above, taking the whole k with the lowest rate. Not measured on any database.</p>
+    <p>The RocksDB wiki makes the same point from the other side, as a list of bits per key needed for a target rate. It frames them as diminishing returns: 9.9 bits per key (1%) is "99% as effective as 100 bits per key", and 15.5 bits (0.1%) is 99.9% as effective. Its numbers sit a little above Wikipedia's sizing formula, about 1.44 × log2(1 / rate) bits per key at the best k, and the gap is largest at the strictest target.</p>
+    <div class="tblwrap wide">
+      <table class="tbl">
+        <thead><tr><th>Target rate</th><th>Sizing formula, bits per key (derived)</th><th>RocksDB wiki, bits per key</th></tr></thead>
+        <tbody>
+          <tr><td>50%</td><td>1.44</td><td>1.5</td></tr>
+          <tr><td>25%</td><td>2.89</td><td>2.9</td></tr>
+          <tr><td>10%</td><td>4.79</td><td>4.9</td></tr>
+          <tr><td>1%</td><td>9.59</td><td>9.9</td></tr>
+          <tr><td>0.1%</td><td>14.38</td><td>15.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>One limit is specific to RocksDB versions. The wiki says its original full filter "could not get an FP rate better than about 0.1%, even at 100 bits/key", and that the implementation used from format_version 5 (RocksDB 6.6) is below 0.1% with 16 bits per key. On the older format the last rows of the first table do not apply.</p>
+    <p class="missing">How RocksDB computed its list: not stated in the wiki. It does say its filter layout has a somewhat higher rate than a standard Bloom filter (see the limits section).</p>
+  </section>
+
+  <section id="knobs" data-nav="Your database">
+    <h2>RocksDB asks for bits per key, Cassandra asks for the rate</h2>
+    <p>The two documented settings are the two ends of the same formula: one fixes the input, the other the output. Neither page documents a setting for the number of hash functions.</p>
+    <div class="tblwrap wide">
+      <table class="tbl">
+        <thead><tr><th>Database</th><th>What you set</th><th>Documented values</th><th>What the documentation says about cost</th></tr></thead>
+        <tbody>
+          <tr><td>RocksDB</td><td>Bits per key, as the argument of <code>NewBloomFilterPolicy</code></td><td>The example uses 10, which "works well for many workloads". Configurable from 1 to 20 or more.</td><td>More bits reduce I/O and CPU on reads. Fewer bits save filter space, almost all of which lives in memory as well as on disk.</td></tr>
+          <tr><td>Cassandra</td><td>The target rate, as the table option <code>bloom_filter_fp_chance</code></td><td>Default 0.01, or 0.1 for tables using LeveledCompactionStrategy. Typical values run from 0.01 (1%) to 0.1 (10%).</td><td>A lower chance uses more RAM. More RAM and slower disks favour a lower value. Less RAM or very fast disks tolerate a higher one. Workloads that rarely read can accept a much higher value.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Three practical notes from the same pages. Changing Cassandra's setting is not immediate: new files get the new value, and existing ones keep their filters until they are compacted or rewritten. RocksDB's whole-key filters are used only for point lookups, and Cassandra's filter is per partition, so "key" on this page means a partition there. On sizing, the RocksDB wiki advises comparing 3 bits per key against no filter, not 10 against none, when memory is tight.</p>
+    <p>You can also measure the rate you are getting. The RocksDB wiki names three counters and the arithmetic:</p>
+    <div><pre class="code"><span class="c"># from the RocksDB wiki, "Statistic"</span>
+rocksdb.bloom.filter.useful              <span class="c"># true negatives</span>
+rocksdb.bloom.filter.full.positive       <span class="c"># positives</span>
+rocksdb.bloom.filter.full.true.positive  <span class="c"># true positives</span>
+<b>false</b>         = positives - true positives
+<b>observed rate</b> = false / (false + true negatives)</pre></div>
+    <p class="missing">An equivalent counter for Cassandra: not in the documentation page used here.</p>
+    <p>One documented number does not match the formula. The Cassandra documentation says a filter at 0.01 needs about three times as much memory as the same table at 0.1. The sizing formula gives 9.59 against 4.79 bits per key, which is two times.</p>
+    <p class="missing">Why Cassandra says three times: not stated in its documentation.</p>
+    <p class="missing">How Cassandra turns the chance into bits per key and a number of hash functions: not stated in its documentation.</p>
+    <p class="missing">How RocksDB picks k from bits per key: not stated in the wiki page. Its worked example uses 6 probes at 10 bits per key.</p>
+  </section>
+
+  <section id="limits" data-nav="Limits">
+    <h2>The formula is an approximation, and RocksDB calculates a higher rate for its own layout</h2>
+    <p>Wikipedia lists three reasons its sizing formula is approximate, in rising order of concern. It replaces an exact term with an exponential, which is accurate for large arrays. It treats the k probed bits as independent, which they are not quite. And it assumes the best k happens to be a whole number. The first two also apply to the rate formula on this page. The third applies to the 38% figure and to the sizing table, not to the rates computed with a whole k. A bound by Goel and Gupta, quoted there, says the formula still applies at a penalty of at most half an extra element and one less bit.</p>
+    <p>Implementations differ from the textbook too. RocksDB confines all probes for one key to a single 512-bit block so that a lookup touches one CPU cache line. Its wiki works the example at 10 bits per key with 6 probes: 0.84% for a standard Bloom filter, 0.95% for the cache-local one by the wiki's own approximation, a factor of 1.13, which it calls "quite acceptable for the speed boost". The standard figure matches the formula on this page.</p>
+    <p>The formula also assumes the filter holds the number of keys it was sized for. Wikipedia notes that the false positive rate rises steadily as elements are added. The RocksDB wiki says each new file's filter is built from scratch from that file's keys, "in part to ensure predictable bits/key and, thus, false positive rate".</p>
+    <p class="missing">What a false positive costs in read latency: depends on the workload and storage. No source used here gives a number.</p>
+  </section>
+
+  <section id="check" data-nav="Check yourself">
+    <h2>Test whether you can predict the rate</h2>
+    <div class="checks">
+      <details class="check">
+        <summary>A filter is sized at 10 bits per key with 7 hash functions, then twice as many keys as planned are added. What happens to the fill, and to the rate?</summary>
+        <p class="hint"><b>Hint.</b> Work out the new bits per key, then use the two lines of the formula.</p>
+        <p class="ans"><b>Answer.</b> Bits per key drops to 5 while k stays 7. The fill rises to about 75%, so each probe is more likely to hit a 1 and the rate climbs to about 14%. The reasoning is in the formula section; the live figure at 5 bits and 7 hash functions shows the number.</p>
+      </details>
+      <details class="check">
+        <summary>"More hash functions means more checks, so fewer false positives." What is wrong with this?</summary>
+        <p class="hint"><b>Hint.</b> A hash function is used when adding keys too.</p>
+        <p class="ans"><b>Answer.</b> Each extra hash function also makes every stored key set one more bit, so the array fills. Past about half full, the extra 1s outweigh the extra check. See the trade-off section.</p>
+      </details>
+      <details class="check">
+        <summary>Why does the number of keys not appear in the formula?</summary>
+        <p class="hint"><b>Hint.</b> Look at what the fill depends on.</p>
+        <p class="ans"><b>Answer.</b> The fill depends only on how many bits are set for each bit of array, which is k divided by bits per key. Double the keys and the array together and the fill is unchanged. See the formula section.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li><a href="https://en.wikipedia.org/wiki/Bloom_filter">Bloom filter (Wikipedia)</a>: the add and test algorithm, the false positive formula, the best k, 1.44 log2(1/rate) bits per key, the three approximations and the Goel and Gupta bound. Read as wikitext on 2026-12-01.</li>
+      <li><a href="https://github.com/facebook/rocksdb/wiki/RocksDB-Bloom-Filter">RocksDB Bloom Filter (RocksDB wiki)</a>: the bits-per-key setting, the list of bits per key against rate, the cache-local layout and its 0.84% against 0.95% example.</li>
+      <li><a href="https://cassandra.apache.org/doc/latest/cassandra/managing/operating/bloom_filters.html">Bloom Filters (Apache Cassandra documentation)</a>: bloom_filter_fp_chance, its defaults, and the memory statement.</li>
+    </ul>
+    <p class="aside">Not from these sources: the 16-bit example in the stepper (invented for the picture), the live model and its snapshots (this page's simulation with ideal hash functions), and every number marked derived (computed here from the Wikipedia formula). Nothing on this page was measured on a database.</p>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+<script>
+/* Live figure. bloomModel is the whole model; the block after it only draws what the model returns. */
+/*MODEL-START*/
+var bloomModel=(function(){
+  var N=2000,Q=20000,SEED=1970;
+  function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return (t^(t>>>14))>>>0}}
+  function formula(b,k){return Math.pow(1-Math.exp(-k/b),k)}
+  function bestK(b){var best=1;for(var k=2;k<=30;k++)if(formula(b,k)<formula(b,best))best=k;return best}
+  function run(b,k){
+    var m=b*N,bits=new Uint8Array(m),r=rng(SEED),i,j,set=0,fp=0,all;
+    for(i=0;i<N;i++)for(j=0;j<k;j++)bits[r()%m]=1;
+    for(i=0;i<m;i++)set+=bits[i];
+    for(i=0;i<Q;i++){all=1;for(j=0;j<k;j++)if(!bits[r()%m])all=0;fp+=all}
+    return{fill:set/m,fillFormula:1-Math.exp(-k/b),fp:fp/Q,fpFormula:formula(b,k),best:bestK(b),bits:bits};
+  }
+  function pct(x){var v=x*100;return v===0?'0':String(Number(v.toPrecision(2)))}
+  return{run:run,formula:formula,bestK:bestK,pct:pct,N:N,Q:Q};
+})();
+/*MODEL-END*/
+(function(){
+  var root=document.getElementById('bloom-live');if(!root)return;
+  var M=bloomModel,NS='http://www.w3.org/2000/svg',$=function(i){return document.getElementById(i)};
+  var sb=$('bpk'),sk=$('nh'),st=$('bst');
+  function el(t,a,p){var e=document.createElementNS(NS,t);for(var n in a)e.setAttribute(n,a[n]);if(p)p.appendChild(e);return e}
+  var X=function(k){return 140+(k-1)*50};
+  var Y=function(p){return 100-Math.log(Math.max(p,1e-5))/Math.LN10*46.8};
+  function draw(){
+    var b=+sb.value,k=+sk.value,r=M.run(b,k),i;
+    $('bv').textContent=b;$('kv').textContent=k;
+    $('mfill').textContent=M.pct(r.fill);$('mfp').textContent=M.pct(r.fpFormula);
+    $('mmeas').textContent=M.pct(r.fp);$('mbest').textContent=r.best;
+    var g=$('g-strip');g.innerHTML='';
+    for(i=0;i<120;i++){
+      var x=60+14*(i%60),y=28+16*Math.floor(i/60);
+      if(r.bits[i])el('rect',{'class':'n flow',x:x,y:y,width:10,height:10,rx:2},g);
+      else el('circle',{cx:x+5,cy:y+5,r:1.5,style:'fill:var(--muted)'},g);
+    }
+    var c=$('g-curve'),pts=[];c.innerHTML='';
+    for(i=1;i<=16;i++)pts.push(X(i)+','+Y(M.formula(b,i)).toFixed(1));
+    el('polyline',{points:pts.join(' '),fill:'none',stroke:'var(--flow)','stroke-width':2,'stroke-linejoin':'round'},c);
+    for(i=1;i<=16;i++)el('circle',{cx:X(i),cy:Y(M.formula(b,i)),r:3.5,style:'fill:var(--flow)'},c);
+    if(r.best<=16){
+      var yb=Y(M.formula(b,r.best));
+      el('circle',{cx:X(r.best),cy:yb,r:12,fill:'none',stroke:'var(--ok)','stroke-width':2,'stroke-dasharray':'4 3'},c);
+      if(r.best!==k)el('text',{'class':'ts tg',x:X(r.best),y:yb+30,'text-anchor':'middle'},c).textContent='lowest';
+    }
+    var yk=Y(r.fpFormula);
+    el('path',{d:'M'+X(k)+' '+(yk+9)+'V334',stroke:'var(--ink)','stroke-width':1.2,'stroke-dasharray':'3 4',fill:'none'},c);
+    el('circle',{cx:X(k),cy:yk,r:7,style:'fill:var(--ink)'},c);
+    el('text',{'class':'tm',x:X(k)+(k>13?-14:14),y:yk-22,'text-anchor':k>13?'end':'start',style:'font-weight:700;fill:var(--ink)'},c).textContent='k = '+k+': '+M.pct(r.fpFormula)+'%';
+    var fill=M.pct(r.fill);
+    if(k===r.best){st.className='status good';st.textContent=k+' hash function'+(k>1?'s':'')+' is the best whole number for '+b+' bits per key. '+fill+'% of the bits are set.'}
+    else if(k<r.best){st.className='status mid';st.textContent='Too few probes. Only '+fill+'% of the bits are set, but a lookup checks just '+k+'. The best k for '+b+' bits per key is '+r.best+'.'}
+    else{st.className='status mid';st.textContent='Array too full. '+k+' hash functions set '+fill+'% of the bits, so most probes hit a 1. The best k for '+b+' bits per key is '+r.best+'.'}
+  }
+  sb.addEventListener('input',draw);sk.addEventListener('input',draw);draw();
+})();
+</script>
+</body>
+</html>

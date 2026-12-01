@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitLab.com database outage: the lessons</title>
+<meta name="description" content="What an SRE elsewhere should take from GitLab's postmortem of the January 31, 2017 database outage: the wrong-host delete mattered less than the recovery paths that were not there.">
+<meta name="ape-type" content="postmortem">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Postmortem · GitLab.com database · January 31, 2017</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>A delete on the wrong host wiped GitLab.com's primary database, and the backups meant to cover it were not there</h1>
+    <p class="dek">For SREs running a primary and a standby: the mistaken command was stopped a second or two after the engineer noticed. It became about 18 hours offline and about six hours of lost writes because the daily backup had been failing unseen, the standby was already empty, and the freshest usable copy sat on slow staging disks.</p>
+    <div class="facts">
+      <div class="fact"><b class="f">about 18 h</b><span>GitLab.com down, in the source's words. From the ± 23:30 delete to final restoration around 18:00 is 18 h 30 min (derived)</span></div>
+      <div class="fact"><b class="w">about 6 h</b><span>Of database writes lost. Both ends are approximate in the source: ± 17:20 to ± 23:30 UTC, a span of 6 h 10 min (derived). Its intro says until 00:00</span></div>
+      <div class="fact"><b>around 300 GB</b><span>Removed from the primary before the command was stopped</span></div>
+    </div>
+  </header>
+
+  <section id="story" data-nav="In one row">
+    <h2>The incident in one row</h2>
+    <ol class="recap wide"><li data-k="warn"><b>Trigger</b>Database load spikes. The standby falls behind and replication stops.</li><li data-k="warn"><b>Repair</b>Resyncing means emptying the standby's data directory by hand. The copy tool, pg_basebackup, then waits with no output.</li><li data-k="fault"><b>Slip</b>A second wipe, meant for the standby, runs on the primary. Around 300 GB is gone before it is stopped.</li><li data-k="fault"><b>No net</b>The daily dump had been failing unseen. Disk snapshots were off for database hosts. The standby is empty.</li><li data-k="ok"><b>Fix</b>Restore from a staging snapshot taken about 6 hours earlier. The copy takes around 18 hours.</li></ol>
+  </section>
+
+  <section id="lessons" data-nav="Lessons">
+    <h2>Six lessons, each tied to the thing that failed</h2>
+    <p>GitLab's own analysis splits the incident into two problems: the site went down, and it took a long time to bring back. The second is where most of the transferable material is. The lessons below are this page's reading of the postmortem. The middle column is what the source reports; the right column is a check to run on your own system and is not from the source.<span class="model">our reading</span></p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Lesson</th><th>What the postmortem reports</th><th>Check in your own system</th></tr></thead><tbody>
+      <tr><td>A backup nobody has restored is not yet a backup</td><td>The daily <code>pg_dump</code> job, a database dump uploaded to Amazon S3, was erroring out and the bucket was empty. The source's reason it was never tested: "there was no ownership, as a result nobody was responsible for testing this procedure."</td><td>When did someone last restore from each backup you list in your runbook, and who is named as responsible for the next time?</td></tr>
+      <tr><td>Alert on the backup existing, not on the job complaining</td><td>The failing job did report errors, by email. The receiving mail server rejected those emails, and the job had "no other means to report any errors."</td><td>Do you alarm on the age and size of the newest backup, measured from outside the job that makes it?</td></tr>
+      <tr><td>Replication is for failover, not recovery</td><td>The source describes replication as "primarily used for failover purposes and not for disaster recovery." On the day the standby could not help at all: it was empty, because repairing replication starts with wiping it.</td><td>Which of your recovery paths survive a bad write or delete on the primary?</td></tr>
+      <tr><td>Repairing a standby is a high-risk window</td><td>The resync was manual, "not automated, nor was it documented properly", and it meant wiping the data directory on the standby (db2) while the primary (db1) held the only live copy. The copy tool gave no feedback. How the engineer came to be on the wrong host is not explained: they were "errantly thinking they were doing so on the secondary".</td><td>Is the standby rebuild scripted and rehearsed, and does it refuse to run on a primary?</td></tr>
+      <tr><td>Measure restore time before you need it</td><td>The usable copy lived on staging disks throttled to around 60 Mbps. Copying it to production took around 18 hours, and the disks were the bottleneck.</td><td>How many hours does a full restore take from where the copy sits today, at today's data size?</td></tr>
+      <tr><td>Make the host obvious, and make mistakes cheap</td><td>GitLab chose to make it "more obvious as to what host you're using" and to improve disaster recovery, "instead of preventing production engineers from running certain commands."</td><td>Can an engineer tell primary from standby, and production from staging, from the prompt alone?</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="terms" data-nav="Terms">
+    <h2>Terms the postmortem assumes</h2>
+    <dl class="terms wide">
+      <div><dt>Primary and hot standby</dt><dd>GitLab.com ran one primary database host (db1) and one secondary (db2) that received its changes. The source says the standby was "only used for failover purposes".</dd></div>
+      <div><dt>WAL segment</dt><dd>PostgreSQL's write-ahead log, kept as files. A standby replays them to stay current. If the primary removes a segment the standby still needs, the standby cannot catch up. (General background.)</dd></div>
+      <div><dt>WAL archiving</dt><dd>Keeping copies of WAL segments elsewhere so a lagging standby can still fetch them. GitLab.com was not using it. (Definition is general background.)</dd></div>
+      <div><dt>pg_basebackup</dt><dd>The tool that copies a whole database from the primary to rebuild a standby. In the source's procedure the standby's data directory is removed first.</dd></div>
+      <div><dt>pg_dump</dt><dd>A logical backup: a dump of the database contents. GitLab ran it every 24 hours and uploaded the result to Amazon S3.</dd></div>
+      <div><dt>LVM snapshot</dt><dd>A point-in-time copy of a disk volume. GitLab took one of the production database disk every 24 hours to refresh staging.</dd></div>
+      <div><dt>Omnibus</dt><dd>GitLab's installation package. It ships more than one PostgreSQL version and picks the binaries to use by inspecting the local data directory.</dd></div>
+      <div><dt>DMARC</dt><dd>An email authentication policy. Receiving servers can reject mail that does not pass it. (General background.)</dd></div>
+    </dl>
+  </section>
+
+  <section id="chain" data-nav="The slip">
+    <h2>A routine repair left both hosts one command away from empty</h2>
+    <p>The delete was the last step of a repair that was already going badly. Around 19:00 UTC, database load rose. The source suspects spam, and later found a second contributor: a background job removing an employee's account and its data, after the account was reported for abuse by a troll and "accidentally scheduled for removal". Neither the load nor the weak point was new: the source lists earlier incidents caused by db1 being a single point of failure, and similar but milder load in the week before. Around 23:00 UTC the standby fell far enough behind that the WAL segments it needed had already been removed from the primary. Without WAL archiving, the only way back was a full resync.</p>
+    <p class="cue" data-l="Watch"><span>the standby on the right. It is empty from step 3, before anything goes wrong on the primary.</span></p>
+    <figure class="fig stepper wide" id="two-hosts"><div class="stage fig-scroll"><svg viewBox="0 0 960 330" role="img" aria-label="Four steps on two database hosts. One: the primary db1 streams changes to the standby db2. Two: under load the standby misses log segments and replication stops. Three: the standby's data directory is emptied for a resync and the copy tool waits silently. Four: a second wipe meant for the standby runs on the primary, so neither host holds a usable copy.">
+      <g data-at="1 2 3"><use href="#i-db" class="ic ok" x="150" y="70" width="80" height="80"/></g>
+      <g data-at="4"><use href="#i-db" class="ic fault" x="150" y="70" width="80" height="80"/><path class="x" d="M172 98L208 134M208 98L172 134"/></g>
+      <text class="t c" x="190" y="180">db1, primary</text>
+      <text data-at="1" class="ts c" x="190" y="202">handles all the load</text>
+      <text data-at="2" class="ts c tw" x="190" y="202">load spike</text>
+      <text data-at="3" class="ts c" x="190" y="202">still serving</text>
+      <text data-at="4" class="ts c tf" x="190" y="202">around 300 GB removed</text>
+
+      <g data-at="1"><use href="#i-db" class="ic ok" x="730" y="70" width="80" height="80"/></g>
+      <g data-at="2"><use href="#i-db" class="ic warn" x="730" y="70" width="80" height="80"/></g>
+      <g data-s="3"><use href="#i-db" class="ic gone" x="730" y="70" width="80" height="80"/></g>
+      <text class="t c" x="770" y="180">db2, standby</text>
+      <text data-at="1" class="ts c" x="770" y="202">failover only</text>
+      <text data-at="2" class="ts c tw" x="770" y="202">behind, cannot catch up</text>
+      <text data-s="3" class="ts c" x="770" y="202">data directory emptied</text>
+
+      <g data-at="1"><path class="e ok" d="M246 110H714"/><text class="ts c" x="480" y="98">streams WAL</text></g>
+      <g data-at="2"><path class="e fault dash" d="M246 110H714"/><path class="x" d="M470 100L490 120M490 100L470 120"/><text class="ts c tf" x="480" y="88">needed WAL segments already removed</text></g>
+      <g data-at="3"><path class="e flow dash" d="M246 110H714"/><text class="ts c" x="480" y="98">pg_basebackup waits, prints nothing</text></g>
+      <g data-at="4"><text class="t c tf" x="190" y="34">wipe meant for db2 runs here</text><path class="e fault" d="M190 44V66"/></g>
+
+      <text data-at="1" class="t tg" x="40" y="300">Normal. One primary, one standby kept current by replication.</text>
+      <text data-at="2" class="t tw" x="40" y="300">Replication stops. Without WAL archiving, the standby needs a full resync.</text>
+      <text data-at="3" class="t tw" x="40" y="300">The resync starts by emptying the standby. The copy then appears to hang.</text>
+      <text data-at="4" class="t tf" x="40" y="300">Neither host holds a usable copy of the database.</text>
+    </svg></div>
+    <ol class="cap"><li><strong>Normal: the primary feeds the standby.</strong><span>db1 handles all the load. db2 is a hot standby used only for failover.</span></li><li><strong>Load makes the standby fall behind, and replication stops.</strong><span>The primary had already removed WAL segments the standby still needed. GitLab.com was not using WAL archiving.</span></li><li><strong>The resync empties the standby, then seems to hang.</strong><span>An engineer wipes db2's data directory and runs pg_basebackup. It produces no meaningful output, even with the verbose option.</span></li><li><strong>A second wipe runs on the primary.</strong><span>Thinking earlier attempts left files behind on db2, an engineer wipes the data directory again, on db1 by mistake. Around 300 GB is removed before the command is stopped.</span></li></ol>
+    <div class="legend"><span><i class="ok"></i>has current data</span><span><i class="warn"></i>stale</span><span><i class="gone"></i>emptied on purpose (dashed)</span><span><i class="fault"></i>data removed by mistake (crossed)</span></div>
+    <figcaption><b>Two hosts, four states.</b> Sequence and wording are from the postmortem's timeline. Click a step to jump to it.</figcaption></figure>
+    <p>Two details between steps 3 and 4 explain the second wipe. First, the engineers spent the gap fighting configuration. After a few tries <code>pg_basebackup</code> reported that the primary had too few replication connections, so they temporarily raised <code>max_wal_senders</code> (the limit on those connections) from its default of 3 to 32. PostgreSQL then refused to restart until <code>max_connections</code> was cut from 8000 to 2000. The source calls 8000 "way too high", yet it "had been applied almost a year ago and was working fine until that point". Neither change made the copy start, and tracing the process showed nothing useful. Second, the silence was normal. Another engineer later explained that <code>pg_basebackup</code> waits quietly for the primary to start sending data. That behaviour "was not clearly documented" in GitLab's runbooks "nor in the official pg_basebackup document", so a tool doing its job looked like a tool that was stuck, and wiping the directory again looked like the fix.</p>
+  </section>
+
+  <section id="nets" data-nav="Recovery paths">
+    <h2>Four recovery procedures were in place, and the copy that saved the data was a one-off made for a staging test</h2>
+    <p>The source lists four procedures GitLab.com relied on. In its words, "the process of both finding and using backups failed completely". The table shows each path as it stood at 23:30 UTC. LVM snapshots appear twice because two existed, with very different ages.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Recovery path</th><th>What it was for</th><th>State when needed</th><th>Why</th></tr></thead><tbody>
+      <tr><td><code>pg_dump</code> to S3, every 24 hours</td><td>The standard backup procedure</td><td>No backup. The bucket was empty.</td><td>The job ran <code>pg_dump</code> 9.2 against a 9.6 database and exited with an error. Nobody saw the error. Old backups "are automatically removed after some time", which would explain an empty bucket and not merely a stale one (the link is our inference).</td></tr>
+      <tr><td>Replication to the standby</td><td>Failover, "not for disaster recovery"</td><td>Unusable</td><td>Replication was broken and the standby's data had been wiped as part of repairing it.</td></tr>
+      <tr><td>Azure disk snapshots, every 24 hours</td><td>Restoring a whole disk after disk failure</td><td>Not enabled for database servers</td><td>"We assumed that our other backup procedures were sufficient enough." Restores across storage accounts can also take "hours if not days", in one case over a week, so "we try not to rely on this system too much".</td></tr>
+      <tr><td>LVM snapshot, automatic, every 24 hours</td><td>Copying production data to staging</td><td>Available, almost 24 hours old</td><td>Working as intended, though "not really meant to be used for disaster recovery".</td></tr>
+      <tr><td>LVM snapshot, taken by hand at about 17:20 UTC</td><td>A fresher staging copy for a load-balancing test</td><td>Available, roughly 6 hours old. This is the one GitLab used.</td><td>An engineer wanted more recent data in staging than the 01:00 UTC automatic run provided.</td></tr>
+    </tbody></table></div>
+    <p>The manual snapshot was the difference between losing about six hours of writes and losing almost 24. Nothing in the source suggests it was taken as a safeguard. The procedures meant for recovery contributed nothing. The recovery point came from unrelated work that happened to run that afternoon.</p>
+  </section>
+
+  <section id="silent" data-nav="Silent failure">
+    <h2>The daily backup failed for a chain of ordinary reasons, and its one alarm went nowhere</h2>
+    <p>The <code>pg_dump</code> backup broke through a chain of three facts, none of them a fault on its own. GitLab's Omnibus package supports PostgreSQL 9.2 and 9.6, and decides which binaries to use by reading the version file in the local data directory. If it finds 9.6 it uses 9.6; otherwise it defaults to 9.2. The backup job ran on an application server, not the database server. An application server has no data directory, so Omnibus fell back to 9.2. <code>pg_dump</code> 9.2 will not dump a 9.6 database, so each run ended with an error and no backup.</p>
+    <p>The alarm had the same shape of problem. Cron jobs that error send a notification by email. GitLab.com uses DMARC, and it was not set up for the cron emails, so the receiving mail server rejected them. Each layer did what it was configured to do: a packaging default, a choice of host for a job, a mail policy that did not cover cron mail.<span class="model">our reading</span></p>
+    <blockquote class="pull">This means we were never aware of the backups failing, until it was too late.<cite>GitLab postmortem, on the rejected cron emails</cite></blockquote>
+    <p>The alert measured the wrong thing through a channel that had stopped delivering. A job that reports its own failure can be silenced by anything between it and a human. A check that asks "is there a backup newer than a day, of plausible size, in the bucket?" fails loudly when the answer is no, whatever the cause.<span class="model">our reading</span> GitLab's action items point the same way: Prometheus monitoring for backups, and automated testing of recovering PostgreSQL backups.</p>
+    <p class="missing">How long the pg_dump job had been failing: not stated in the source.</p>
+  </section>
+
+  <section id="timeline" data-nav="Timeline">
+    <h2>About six hours of writes lost and about 18 hours offline, set by snapshot age and disk speed</h2>
+    <p>Two numbers describe the damage, and neither was set by the delete itself. The data loss window is the age of the newest usable copy. The length of the outage is mostly the time it took to move that copy.</p>
+    <p class="cue" data-l="Watch"><span>the two spans. The left one is what could not be recovered; the right one is how long recovery took.</span></p>
+    <figure class="fig wide" id="spans">
+      <div class="fig-scroll"><svg viewBox="0 0 960 340" role="img" aria-label="Timeline in UTC from January 31 to February 1. Database writes made between the 17:20 snapshot and the 23:30 delete were lost: 6 hours 10 minutes. GitLab.com was then offline until final restoration at 18:00 the next day: 18 hours 30 minutes, with the database restored without webhooks at 17:00.">
+        <path class="rail" d="M60 286H908"/>
+        <g data-nocheck><path class="rail" d="M92 286V296M284 286V296M476 286V296M668 286V296M860 286V296"/>
+        <text class="tk c" x="476" y="312">06:00</text><text class="tk c" x="668" y="312">12:00</text></g>
+        <text class="tk" x="292" y="312">00:00, Feb 1</text><text class="tk" x="100" y="312">Jan 31</text>
+        <path class="bnd" d="M71 70V286"/><text class="tm" x="40" y="332" style="font-weight:700;fill:var(--ink)">± 17:20 snapshot</text>
+        <path class="bnd" d="M268 70V286"/><text class="tm c" x="268" y="332" style="font-weight:700;fill:var(--ink)">± 23:30 delete</text>
+        <path class="bnd" d="M860 70V286"/><text class="tm c" x="856" y="332" style="font-weight:700;fill:var(--ink)">around 18:00</text>
+        <path class="e dash plain" d="M124 24V286"/><text class="ts" x="132" y="34">± 19:00 load rises</text>
+        <path class="e dash plain" d="M252 50V286"/><text class="ts" x="260" y="62">± 23:00 replication stops</text>
+        <path class="e dash plain" d="M828 58V286"/><text class="ts" x="820" y="60" text-anchor="end">17:00 database restored, webhooks pending</text>
+        <rect class="n fault" x="71" y="100" width="197" height="32" rx="6"/><text class="t c" x="188" y="121">writes lost</text>
+        <path class="dim" d="M71 148H268M71 143V153M268 143V153"/><text class="tm c" x="188" y="168">≈ 6 h 10 min</text>
+        <text class="tk" x="276" y="188">GitLab.com offline, restoring from the staging copy</text>
+        <rect class="n fault" x="268" y="196" width="560" height="32" rx="6"/><rect class="n warn" x="828" y="196" width="32" height="32" rx="6"/>
+        <path class="dim k" d="M268 244H860M268 239V249M860 239V249"/><text class="tm c tf" x="564" y="264">≈ 18 h 30 min to final restoration</text>
+      </svg></div>
+      <div class="legend"><span><i class="fault"></i>lost or offline</span><span><i class="warn"></i>database back, webhooks being restored</span></div>
+      <figcaption><b>Timeline, UTC.</b> Bars are to scale. Both spans are derived from timestamps the source gives as approximate, so read them to the nearest half hour. The source itself says "roughly 6 hours" for the snapshot's age, "about 18 hours" down and "over 18 hours" to restore. The snapshot was taken before the load rose, for an unrelated staging test.</figcaption>
+    </figure>
+    <p>The source gives the end of the data loss window two ways: 23:30 UTC in its impact section and 00:00 UTC in its introduction. This page uses 23:30, the time of the delete. GitLab's estimate of what fell inside the window is at least 5,000 projects and 5,000 comments, and roughly 700 new user accounts (its introduction says "roughly" for all three). It says the exact amount is hard to know. Git repositories and wikis were stored separately and were not lost, though they were unavailable during the outage. Projects created inside the window were rebuilt from their Git repositories, but only "in their most basic form", without issues or merge requests. Only GitLab.com was affected; self-managed, Enterprise and GitHost customers were not. One side effect matters to anyone running a status page: GitLab's public monitoring site could not handle the load from users during the outage, though the internal monitoring behind it was unaffected.</p>
+    <p>The restore was slow for a reason any team could share. Staging ran on Azure classic without Premium Storage, to save cost, and the source's root cause analysis adds that it was in a different region. Its network disks were throttled to around 60 Mbps, and the source reports no way to move from cheap storage to premium. Copying the data directory from staging to production took around 18 hours. The source names the drives as the bottleneck, not the network or processors. Staging was sized as a test environment, and on the day it was the disaster recovery site. The source's figures do not fit together exactly: an 18 hour copy cannot sit inside the 17 h 30 min (derived) between the ± 23:30 delete and the 17:00 restore, so treat each as approximate.</p>
+    <p>The staging copy was also incomplete by design. The staging refresh removes all webhooks (callbacks GitLab sends to users' own systems) so that a test environment cannot trigger them by accident. The restored database therefore came back without them, and GitLab rebuilt them from a second database made from the raw snapshot. A copy sanitised for testing is not a full recovery copy.<span class="model">our reading</span> The recovery plan also listed incrementing every database sequence by 100,000, so that IDs used during the lost window could not be issued again; the source gives this as a planned step and does not confirm it.</p>
+    <p class="missing">When users could reach GitLab.com again: not stated. The source says only that the service was re-enabled gradually and that final restoration finished around 18:00 UTC.</p>
+  </section>
+
+  <section id="actions" data-nav="Action items">
+    <h2>The action items go after recovery and host identity, and leave the command alone</h2>
+    <p>GitLab did not respond by restricting what engineers can type. Its stated reasoning is that aliasing <code>rm</code> to something safer protects against one accident and not against "disk corruption or any of the many other ways you can lose data".</p>
+    <blockquote class="pull">An ideal environment is one in which you can make mistakes but easily and quickly recover from them with minimal to no impact.<cite>GitLab postmortem, "Improving recovery procedures"</cite></blockquote>
+    <p>The source gives its action items as a flat list of issues. The grouping below is this page's, by the failure each one addresses.<span class="model">our grouping</span></p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Failure it addresses</th><th>Action items, in the source's words</th><th>Status in the source</th></tr></thead><tbody>
+      <tr><td>Wrong host</td><td>Update PS1 across all hosts to more clearly differentiate between hosts and environments. (PS1 is the shell prompt setting; general background.)</td><td>Not stated</td></tr>
+      <tr><td>Backups failing unseen</td><td>Prometheus monitoring for backups. A public backup monitoring dashboard.</td><td>Dashboard started; it covered only <code>pg_dump</code> at the time of writing</td></tr>
+      <tr><td>Backups never restored</td><td>Automated testing of recovering PostgreSQL database backups. Assign an owner for data durability.</td><td>Not stated</td></tr>
+      <tr><td>Too few, too old copies</td><td>Hourly LVM snapshots of the production databases. Azure disk snapshots of production databases. Investigate point in time recovery and continuous archiving. Investigate pgbarman. Investigate WAL-E. Build streaming database restore.</td><td>Hourly LVM snapshots in place. Azure snapshots "still looking into". Others not stated.</td></tr>
+      <tr><td>Fragile replication repair</td><td>Recover production replica(s). Improve PostgreSQL replication documentation and runbooks. Set <code>max_connections</code> to a sane value.</td><td>Replicas being rebuilt; <code>pg_dump</code> backups suspended until they are</td></tr>
+      <tr><td>Slow restore from staging</td><td>Move staging to the ARM environment</td><td>Not stated. The source does not say which failure this item targets; placing it here is our inference. (ARM is Azure's newer deployment model; general background.)</td></tr>
+      <tr><td>One primary carrying all the load</td><td>Set up multiple secondaries and balance load among them, using pgpool-II</td><td>"Working on"</td></tr>
+      <tr><td>Recovery beyond the database</td><td>"Disaster recovery for everything that is not the database", with ownership of the procedures. A tool for executing and reverting migrations on staging.</td><td>"Looking into" and "in the process of setting up"</td></tr>
+      <tr><td>The load trigger</td><td>Improve the abuse reporting and response system ("Removal of users by spam should not hard delete")</td><td>"Looking into"</td></tr>
+    </tbody></table></div>
+    <p class="aside">Prometheus is a monitoring system; pgbarman and WAL-E are PostgreSQL backup tools. General background, not from the source.</p>
+    <p>While the replicas were being rebuilt, the <code>pg_dump</code> backup was suspended, because GitLab runs it on a secondary to keep load off the primary. When the postmortem was published, the newest <code>pg_dump</code> backup was 3 days old, and the cover the source pointed to was the hourly LVM snapshots. Recovery work opens its own window of reduced protection, and the source is candid about this one.</p>
+  </section>
+
+  <section id="open" data-nav="Not stated">
+    <h2>What the postmortem leaves unanswered</h2>
+    <p>An SRE mapping this incident onto their own system will want these answered. The source does not answer them, and this page does not guess.</p>
+    <p class="missing">What led the engineer to believe the shell was on db2: not stated. The source says only that they were "errantly thinking" so.</p>
+    <p class="missing">Why the backup job ran on an application server: not stated. Elsewhere the source says "we perform these backups on a secondary" and does not reconcile the two.</p>
+    <p class="missing">How the load-balancing test and the manual snapshot related to the load spike, if at all: the source presents them as separate.</p>
+    <p class="missing">Whether any check existed on the S3 bucket's contents before the incident: not stated.</p>
+    <p class="missing">How the estimate of 5,000 projects, 5,000 comments and 700 accounts was made: not stated.</p>
+    <p class="missing">Whether the listed action items were completed: not stated, apart from the statuses in the table above.</p>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources"><li><a href="https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/">Postmortem of database outage of January 31 (GitLab, published February 10, 2017)</a></li></ul>
+    <p class="aside">Everything in quotation marks is the postmortem's wording. Glossary entries marked "general background", the right-hand column of the lessons table, and passages tagged "our reading" are this page's, not GitLab's. Durations labelled derived were computed from the source's timestamps.</p>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

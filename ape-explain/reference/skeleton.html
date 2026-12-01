@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DEK}}">
+<!-- One of: explainer | postmortem | paper | article | pr | design | sysdesign. verify.sh reads it. -->
+<meta name="ape-type" content="{{TYPE}}">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>{{TYPE · SUBJECT · CONTEXT}}</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>{{TITLE}}</h1>
+    <p class="dek">{{DEK}}</p>
+    <!-- Design doc only: status block. Replace unknowns with <span class="tbd">TBD</span>.
+    <dl class="docmeta">
+      <div><dt>Status</dt><dd><span class="chip" data-s="draft">Draft</span></dd></div>
+      <div><dt>Authors</dt><dd>{{AUTHORS or TBD}}</dd></div>
+      <div><dt>Reviewers</dt><dd>{{REVIEWERS or TBD}}</dd></div>
+      <div><dt>Last updated</dt><dd>{{DATE}}</dd></div>
+    </dl> -->
+    <!-- Optional fact strip: 2 to 4 numbers set large, from the source or labelled proposed / derived. Delete if the page has no number that matters.
+    <div class="facts">
+      <div class="fact"><b class="f">{{N1}}</b><span>{{N1_LABEL}}</span></div>
+    </div> -->
+    <!-- build.py fills this with the section headings when the page has four or more sections. Delete it to opt out. -->
+    <nav class="contents"></nav>
+  </header>
+
+  <!-- Optional lead figure: 2 or 3 elements, the idea at rest. Delete for a page that argues rather than shows.
+  <section id="lead">
+    <figure class="fig wide">
+      <div class="fig-scroll"><svg viewBox="0 0 960 260" role="img" aria-label="{{ALT}}">{{LEAD_SVG}}</svg></div>
+      <figcaption><b>{{Label.}}</b> {{One sentence.}}</figcaption>
+    </figure>
+  </section> -->
+
+  <!-- Delete every comment that still holds a {{placeholder}} before building; verify.sh fails on leftovers. -->
+  <!-- Explainer: add a recap strip here (ol.recap). Design doc: add .tldr then .decision here. -->
+  <!-- Section pattern. The heading states the takeaway; no label or number above it. data-nav powers the side nav (4+ sections). -->
+  <section id="s1" data-nav="Short name">
+    <h2>{{Heading states the takeaway}}</h2>
+    <p>{{Prose, a table, code, a quote or a figure: whichever carries this point.}}</p>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources"><li><a href="{{URL}}">{{Title}}</a></li></ul>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

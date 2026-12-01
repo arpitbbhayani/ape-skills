@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retry webhooks from a durable queue for 24 hours, then let customers replay</title>
+<meta name="description" content="A customer endpoint that is down for a few minutes loses webhook events today, with no way to get them back. This draft proposes a durable retry queue with backoff and a replay path, and lists what is still undecided.">
+<meta name="ape-type" content="design">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Design doc · Webhook delivery · Drafted from rough notes</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>Retry webhooks from a durable queue for 24 hours, then let customers replay</h1>
+    <p class="dek">A customer endpoint that is down for a few minutes loses webhook events today, and the customer cannot get them back. This draft asks the team to approve the retry behaviour. The queue technology and several parameters are still open, and no volume numbers exist yet.</p>
+    <dl class="docmeta">
+      <div><dt>Status</dt><dd><span class="chip" data-s="draft">Draft</span></dd></div>
+      <div><dt>Author</dt><dd>The author of the notes, owner for now <span class="tbd">TBD: name</span></dd></div>
+      <div><dt>Reviewers</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Last updated</dt><dd>2026-12-01, the day this draft was generated</dd></div>
+      <div><dt>Decision needed by</dt><dd><span class="tbd">TBD</span></dd></div>
+    </dl>
+    <div class="facts">
+      <div class="fact"><b class="f">4</b><span>Attempts per event today: one try plus 3 immediate retries (derived)</span></div>
+      <div class="fact"><b>24 h</b><span>Proposed window for retrying one event</span></div>
+      <div class="fact"><b class="w">30 s</b><span>Timeout today, which the notes call way too long</span></div>
+    </div>
+  </header>
+
+  <section id="summary" data-nav="Summary">
+    <p class="aside note"><strong>How to read this draft.</strong> An AI assistant, called the drafter here, wrote it from the author's rough notes. "The notes" means that file. The notes call the proposal an idea and split it into things the author is fairly sure about and things they are not sure about. Anything tagged drafter, assumption or proposed is not the author's.</p>
+    <div class="tldr wide">
+      <div><b>Problem</b><p>We deliver each webhook with a single attempt plus 3 immediate retries. An endpoint that is down for a few minutes loses events, support tickets about missing webhooks keep coming, and the customer has no way to replay.</p></div>
+      <div><b>Proposal</b><p>Move delivery to a durable retry queue. Retry with exponential backoff for up to 24 h, then mark the event failed and let the customer replay it from the dashboard or the API. Disable an endpoint that fails for too long and email its owner.</p></div>
+      <div><b>Ask</b><p>Approve the retry behaviour: at-least-once delivery, which the notes say customers do not dedupe for today, and no ordering guarantee, which the notes say some customers probably depend on. Push back on the queue choice, which leans Postgres and is not decided. The notes state no ask; this framing is the drafter's. <span class="model">drafter</span></p></div>
+    </div>
+    <div class="decision wide">
+      <b>Proposed decision</b>
+      <p class="s">Replace the immediate retries with a durable retry queue: back off for up to 24 h, then mark the event failed and offer replay.</p>
+      <ul>
+        <li>An outage of a few minutes outlasts retries that all fire immediately.</li>
+        <li>A failed event stays stored, so the customer can ask for it again.</li>
+        <li>The notes require a way back to the old path, meaning today's single attempt plus immediate retries, during rollout. How that works once events sit in the new store is open.</li>
+      </ul>
+      <p class="revisit"><b>Revisit if</b>the volume numbers, which nobody has pulled yet, rule out the queue we lean towards. <span class="model">drafter's suggestion</span></p>
+    </div>
+    <p>Approval would settle the behaviour in the proposal and nothing else. Every item under open questions, including the queue technology, the backoff values, the timeout, the disable threshold and what replay does exactly, stays open after it. <span class="model">drafter</span></p>
+  </section>
+
+  <section id="problem" data-nav="Problem">
+    <h2>An endpoint down for a few minutes loses events, and nobody can replay them</h2>
+    <p>Each event gets a single attempt and 3 immediate retries. The notes say that an endpoint down for a few minutes loses events, that the customer has no way to replay them, and that support tickets about missing webhooks keep coming. The drafter reads the cause as timing: retries that fire immediately all land while the endpoint is still down. <span class="model">assumption</span></p>
+    <p class="missing">How many tickets, how many events are lost, and how long typical endpoint outages last: not stated in the notes. Volume still has to be pulled from metrics.</p>
+    <figure class="fig wide" id="fig-outage">
+      <div class="fig-scroll"><svg viewBox="0 0 960 290" role="img" aria-label="Schematic. A customer endpoint is up, then down for a few minutes, then up again. Today all four attempts fire immediately, fail while the endpoint is down, and the event is lost. In the proposal the retries are spread out with growing gaps, and one lands after the endpoint is back, so the event is delivered.">
+        <text class="t" x="40" y="77">Customer endpoint</text>
+        <rect class="n ok" x="270" y="52" width="80" height="40" rx="8"/><text class="ts c" x="310" y="77">up</text>
+        <rect class="n down" x="354" y="52" width="300" height="40" rx="8"/><text class="ts c" x="504" y="77">down for a few minutes</text>
+        <rect class="n ok" x="658" y="52" width="262" height="40" rx="8"/><text class="ts c" x="789" y="77">up again</text>
+        <path class="bnd" d="M352 36V268"/><path class="bnd" d="M656 36V268"/>
+
+        <text class="t" x="40" y="146">Today</text><text class="ts" x="40" y="166">1 try, 3 immediate retries</text>
+        <path class="rail" d="M270 150H920"/>
+        <path class="x" d="M362 144L374 156M374 144L362 156"/><path class="x" d="M382 144L394 156M394 144L382 156"/><path class="x" d="M402 144L414 156M414 144L402 156"/><path class="x" d="M422 144L434 156M434 144L422 156"/>
+        <text class="ts tf" x="452" y="155">all 4 fail, the event is lost</text>
+
+        <text class="t" x="40" y="226">Proposed</text><text class="ts" x="40" y="246">retries with backoff</text>
+        <path class="rail" d="M270 230H920"/>
+        <path class="x" d="M362 224L374 236M374 224L362 236"/><path class="x" d="M414 224L426 236M426 224L414 236"/><path class="x" d="M494 224L506 236M506 224L494 236"/><path class="x" d="M604 224L616 236M616 224L604 236"/>
+        <circle cx="740" cy="230" r="8" style="fill:var(--ok)"/>
+        <text class="ts tg" x="756" y="235">delivered</text>
+        <text class="ts" x="362" y="266">gaps grow between retries</text>
+      </svg></div>
+      <div class="legend"><span><i class="ok"></i>endpoint up</span><span><i class="down"></i>endpoint down (dashed)</span></div>
+      <figcaption><b>The drafter's reading of why immediate retries lose events.</b> A cross is a failed attempt, the dot is a delivery. Schematic, not measured: the spacing and the number of retries in the proposed row are not decided.</figcaption>
+    </figure>
+  </section>
+
+  <section id="scope" data-nav="Scope">
+    <h2>What this changes and what it leaves alone</h2>
+    <p>Goals and non-goals come from the idea and the "fairly sure" list in the notes, except where tagged.</p>
+    <div class="goals wide">
+      <div class="g"><h3>Goals</h3><ul>
+        <li>An endpoint that is down for a few minutes no longer loses events.</li>
+        <li>An event still undelivered after 24 h is marked failed, not dropped.</li>
+        <li>A customer can replay failed events from the dashboard or the API.</li>
+        <li>An endpoint that fails for too long is disabled automatically and its owner is emailed.</li>
+        <li>Rollout can go back to the old path.</li>
+      </ul></div>
+      <div class="ng"><h3>Non-goals</h3><ul>
+        <li>Guaranteed ordering per endpoint. The notes are fairly sure it is not guaranteed.</li>
+        <li>Exactly-once delivery. The notes say at-least-once, with customers deduping on event id; naming exactly-once as a non-goal is the drafter's. <span class="model">drafter</span></li>
+        <li>A new signing scheme. Payloads are signed the same way as today.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section id="contract" data-nav="Contract">
+    <h2>The documented contract stays, but customers will see delivery behave differently</h2>
+    <div class="ba wide">
+      <div class="row"><h4>Retries</h4>
+        <div class="cell before"><small>Today</small><p>One attempt, then 3 immediate retries.</p></div>
+        <div class="cell after"><small>Proposed</small><p>Exponential backoff with jitter and a capped interval, for up to 24 h. <span class="tbd">TBD: first interval and cap</span></p></div></div>
+      <div class="row"><h4>When retries run out</h4>
+        <div class="cell before"><small>Today</small><p>The event is lost. The customer has no way to replay it.</p></div>
+        <div class="cell after"><small>Proposed</small><p>The event is marked failed and stays available for replay. <span class="tbd">TBD: for how long</span></p></div></div>
+      <div class="row"><h4>Order of events per endpoint</h4>
+        <div class="cell before"><small>Today</small><p>Mostly in order, by accident. It was never promised.</p></div>
+        <div class="cell after"><small>Proposed</small><p>Not guaranteed. A retried event can arrive after newer ones.</p></div></div>
+    </div>
+    <p>Two consequences carry risk for customers. The first is duplicates. Delivery is at-least-once and customers must dedupe on event id. That is already documented, and the notes say nobody does it. Spreading retries over 24 h gives one event more chances to arrive twice, for example when an endpoint processes a request but answers too late. <span class="model">assumption</span></p>
+    <p>The second is ordering. The notes say per-endpoint ordering mostly holds today by accident and that some customers probably depend on it. Once a failed event waits for its retry while newer events are delivered ahead of it, that accident stops. <span class="model">drafter's reading</span> This draft keeps the author's position that ordering is not guaranteed, and lists the customer impact as an open question because nobody has measured it.</p>
+    <p>Signing does not change. The timeout is in question: it is 30 s today, the notes call that way too long, and they list it under "not sure" with no new value. <span class="tbd">TBD: new timeout</span></p>
+  </section>
+
+  <section id="design" data-nav="Design">
+    <h2>An event waits in a store between attempts, for up to 24 hours</h2>
+    <p>The notes ask for a durable retry queue. This page calls it the delivery store: the place where events are kept between attempts, so that a restart does not lose them. The drafter splits the design into three new parts: a store that holds every event until its fate is known, workers that pick up events whose next attempt is due, and a replay entry point in the dashboard and the API. Which technology the store uses is the main open choice, so the figure names it by role. The figure also assumes that every event enters the store before its first attempt; the notes do not say whether the first attempt goes through the queue. <span class="model">assumption</span></p>
+    <figure class="fig wide" id="fig-parts">
+      <div class="fig-scroll"><svg viewBox="0 0 960 440" role="img" aria-label="An existing event producer enqueues each webhook event in a delivery store. Delivery workers claim events that are due, POST them signed to the customer endpoint, and record the result. A customer can ask the dashboard or API to replay failed events, which queues them again."><text class="t c" x="120" y="34">producer</text><text class="ts c" x="120" y="52">what emits events</text><text class="t c" x="370" y="34">store</text><text class="ts c" x="370" y="52">what waits</text><text class="t c" x="620" y="34">worker</text><text class="ts c" x="620" y="52">what runs later</text><text class="t c" x="860" y="34">outside</text><text class="ts c" x="860" y="52">the customer's side</text><rect class="n" x="45" y="129" width="150" height="62" rx="12"/><text class="t c" x="120" y="158">Event producer</text><text class="ts c" x="120" y="177">existing</text><use href="#i-db" class="ic flow" x="340" y="130" width="60" height="60"/><text class="t c" x="370" y="208">Delivery store</text><text class="ts c" x="370" y="226">queue choice open</text><rect class="n flow" x="550" y="119" width="160" height="62" rx="12" style="opacity:.55"/><rect class="n flow" x="545" y="124" width="160" height="62" rx="12" style="opacity:.55"/><rect class="n flow" x="540" y="129" width="160" height="62" rx="12"/><use href="#i-async" class="ic sk flow" x="550" y="138" width="16" height="16"/><text class="t c" x="626" y="161">Delivery worker</text><text class="ts c" x="626" y="180">backoff, limits</text><use href="#i-cloud" class="ic " x="826" y="126" width="68" height="68"/><text class="t c" x="860" y="212">Customer endpoint</text><path class="e flow" d="M195 160L349 160"/><text class="ts c" x="272" y="151">enqueue</text><path class="e flow" d="M390 150L539 150"/><text class="ts c" x="465" y="141">claim due events</text><path class="e dot" d="M540 174L389 174"/><text class="ts c" x="465" y="192">record result</text><path class="e flow" d="M710 160L830 160"/><text class="ts c" x="770" y="151">POST, signed</text><path class="hair" d="M40 268H920"/><use href="#i-user" class="ic sk " x="838" y="314" width="44" height="52"/><text class="t c" x="860" y="384">Customer</text><rect class="n flow" x="535" y="309" width="170" height="62" rx="12"/><text class="t c" x="620" y="338">Dashboard and API</text><text class="ts c" x="620" y="357">replay</text><path class="e" d="M846 340L704 340"/><text class="ts c" x="776" y="331">asks for replay</text><path class="e" d="M535 340H370V249"/><text class="ts c" x="452" y="331">queue again</text><path class="hair" d="M40 400H920"/><rect class="n flow" x="40" y="414" width="18" height="12" rx="3"/><text class="ts" x="66" y="424">new in this proposal</text><rect class="n " x="232" y="414" width="18" height="12" rx="3"/><text class="ts" x="258" y="424">exists today</text></svg></div>
+      <figcaption><b>The parts.</b> Tinted parts are new. The event producer is assumed to exist already and to change only in where it hands events off; the notes do not describe it.</figcaption>
+    </figure>
+    <h3>The life of one event</h3>
+    <p>An event cycles between queued and backing off, and the wait grows with each failure. It leaves the cycle in one of two ways: the endpoint accepts it, or 24 h pass and it is marked failed. A replay puts a failed event back in the queue.</p>
+    <figure class="fig wide" id="fig-states">
+      <div class="fig-scroll"><svg viewBox="0 0 960 380" role="img" aria-label="State machine for one webhook event. A new event is queued. If the endpoint accepts the attempt, the event is delivered. If the attempt fails, the event backs off, then is queued again when the next attempt is due. If 24 hours pass without success, the event is marked failed and kept for replay. A customer replay queues a failed event again.">
+        <circle cx="30" cy="150" r="5" style="fill:var(--ink)"/><path class="e" d="M38 150H66"/>
+        <rect class="n flow" x="70" y="120" width="180" height="60" rx="10"/><text class="t c" x="160" y="147">Queued</text><text class="ts c" x="160" y="167">attempt is due</text>
+        <rect class="n warn" x="400" y="120" width="180" height="60" rx="10"/><text class="t c" x="490" y="147">Backing off</text><text class="ts c" x="490" y="167">waits, gap grows</text>
+        <rect class="n fault" x="730" y="120" width="180" height="60" rx="10"/><text class="t c" x="820" y="147">Failed</text><text class="ts c" x="820" y="167">kept for replay</text>
+        <rect class="n ok" x="70" y="300" width="180" height="60" rx="10"/><text class="t c" x="160" y="327">Delivered</text><text class="ts c" x="160" y="347">done</text>
+        <path class="e" d="M254 150H396"/><text class="ts c" x="325" y="140">attempt fails</text>
+        <path class="e fault" d="M584 150H726"/><text class="ts c tf" x="655" y="140">24 h have passed</text>
+        <path class="e" d="M490 184V240H210V184"/><text class="ts c" x="350" y="230">next attempt is due</text>
+        <path class="e ok" d="M110 184V296"/><text class="ts tg" x="122" y="276">endpoint accepts</text>
+        <path class="e" d="M820 116V56H160V116"/><text class="ts c" x="490" y="46">customer replays</text>
+      </svg></div>
+      <div class="legend"><span><i class="flow"></i>waiting for an attempt</span><span><i class="warn"></i>waiting to retry</span><span><i class="ok"></i>delivered</span><span><i class="fault"></i>gave up</span></div>
+      <figcaption><b>Event states.</b> Every arrow carries its trigger. Two details are assumptions of this draft, not in the notes: the 24 h count from the first attempt, and a replayed event goes back through the same queue.</figcaption>
+    </figure>
+    <h3>One attempt</h3>
+    <div class="wide"><pre class="code">def attempt_delivery(event):
+    <span class="c"># input:  a queued event whose attempt is due</span>
+    <span class="c"># output: event is delivered, backing off, or failed</span>
+
+    request  = signer.<b>sign</b>(event.payload)              <span class="c"># same scheme as today</span>
+    response = endpoint.<b>post</b>(request, timeout=ATTEMPT_TIMEOUT)
+    if response.is_success():
+        return event.<b>mark_delivered</b>()
+    if event.retry_window_elapsed():                  <span class="c"># 24 h</span>
+        return event.<b>mark_failed</b>()                   <span class="c"># kept for replay</span>
+    delay = backoff.<b>next_delay</b>(event.attempts, jitter=ON, cap=MAX_INTERVAL)
+    event.<b>schedule_retry</b>(after=delay)</pre></div>
+    <p>Three names in that block have no value yet: <code>ATTEMPT_TIMEOUT</code>, <code>MAX_INTERVAL</code> and the first backoff interval. The block also hides a definition the notes do not give, which is what counts as success. This draft assumes a 2xx response before the timeout. <span class="model">assumption</span></p>
+    <p>If a worker crashes after the endpoint has accepted a request and before the result is recorded, the event is attempted again. That is at-least-once delivery working as specified, and one more reason dedupe on event id matters.</p>
+    <h3>Endpoints that keep failing</h3>
+    <p>An endpoint that fails for too long is disabled automatically and its owner gets an email. The notes stop there, so the state figure and the pseudocode above leave it out: there is no rule yet to draw. <span class="tbd">TBD: what "too long" means</span> Whether events for a disabled endpoint are still stored for replay, and how an owner turns the endpoint back on, are open questions below.</p>
+    <p>A slow endpoint is a different problem from a dead one. The notes ask whether one slow endpoint can starve the others and whether a per-endpoint concurrency limit is needed; they answer neither. With a 30 s timeout, slow endpoints could hold workers that other customers' events are waiting for. <span class="model">drafter's reading</span> This draft proposes one, with the limit itself undecided. <span class="chip" data-s="proposed">Proposed</span> <span class="tbd">TBD: limit</span></p>
+  </section>
+
+  <section id="options" data-nav="Queue choice">
+    <h2>Postgres is the lean because replay needs a query per endpoint</h2>
+    <p>The notes name three candidates and lean towards a Postgres table polled by workers. They give one reason: the replay UI must list all failed events for an endpoint, and a table answers that directly. With the other two, the queue holds the pending work and something else has to hold the history that replay reads. That is this draft's reading of the author's reason, not a statement in the notes.</p>
+    <div class="tblwrap wide"><table class="tbl matrix"><thead><tr><th>Criterion</th><th>Kafka with delay topics</th><th class="pick">Postgres table, polled (lean)</th><th>SQS with delay</th><th>Basis</th></tr></thead><tbody>
+      <tr><td>List all failed events for one endpoint</td><td data-v="bad">Needs a second store</td><td data-v="good" class="pick">A query on the same table</td><td data-v="bad">Needs a second store</td><td>Notes for Postgres; drafter for the rest</td></tr>
+      <tr><td>Already running here</td><td data-v="good">Yes, the existing cluster</td><td class="pick">Not stated</td><td>Not stated</td><td>Notes</td></tr>
+      <tr><td>A different delay per attempt, growing to a cap</td><td data-v="ok">One topic per delay step</td><td data-v="good" class="pick">A due-time column, any value</td><td data-v="bad">Delay per message, maximum 15 minutes</td><td>Drafter; AWS documentation for the SQS limit</td></tr>
+      <tr><td>Holds up at our volume</td><td><span class="tbd">TBD</span></td><td class="pick"><span class="tbd">TBD</span></td><td><span class="tbd">TBD</span></td><td>No volume numbers yet</td></tr>
+    </tbody></table></div>
+    <div class="matrixkey"><span>● good</span><span>◐ acceptable</span><span>○ weak</span><span>Assessed by the drafter from the notes and general knowledge of the three tools. Not benchmarked, and not assessed by the author.</span></div>
+    <p>The last row is the one that could overturn the lean. A polled table is the simplest to query and the one whose cost grows most directly with the number of events waiting. <span class="model">drafter's assessment</span> Without volume numbers, nobody can say whether that matters here.</p>
+  </section>
+
+  <section id="rollout" data-nav="Rollout">
+    <h2>Rollout is a sketch: perhaps shadow mode, then a share of endpoints, with a way back</h2>
+    <p>The notes sketch the rollout in one line, put a question mark after shadow mode, and fix one requirement: it must be possible to go back to the old path. No dates or exit criteria exist yet.</p>
+    <ol class="phases wide">
+      <li><b>Shadow</b><span class="when"><span class="tbd">TBD: dates</span></span>Run the new path next to the old one without changing what customers receive. The notes pose this as a question, not a plan.<em class="gate">Exit when: <span class="tbd">TBD: criteria</span></em></li>
+      <li><b>A share of endpoints</b><span class="when"><span class="tbd">TBD: dates</span></span>The new path delivers for a percentage of endpoints. The old path serves the rest.<em class="gate">Exit when: <span class="tbd">TBD: criteria</span></em><em class="rollback">Rollback: move those endpoints back to the old path.</em></li>
+      <li><b>All endpoints</b><span class="when"><span class="tbd">TBD: dates</span></span>The new path delivers everything. This step is implied by the notes, not written in them.<em class="gate">Done when: <span class="tbd">TBD: when the old path can be removed</span></em></li>
+    </ol>
+    <p>Two things in this plan need an answer before it starts. Shadow mode for an outbound webhook cannot mean sending twice, because the customer would receive every event two times; what it does mean is undecided. And going back once the new path has been live is not only a switch: by then the delivery store holds events that are backing off or failed, and the old path knows nothing about them.</p>
+  </section>
+
+  <section id="risks" data-nav="Risks">
+    <h2>What could go wrong</h2>
+    <p>Risks of the new queue itself come first. The notes give no data from which to rate likelihood or impact, so the table does not rate them.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Risk</th><th>Why it could happen</th><th>Mitigation</th><th>Source</th></tr></thead><tbody>
+      <tr><td>The delivery store is unavailable</td><td>Every event now depends on it, before the first attempt if every event enters the store first.</td><td><span class="tbd">TBD: what the producer does when it cannot enqueue</span></td><td>Drafter</td></tr>
+      <tr><td>The queue backs up during a large customer outage</td><td>Every undelivered event waits up to 24 h. Volume is unknown.</td><td><span class="tbd">TBD: needs volume numbers</span></td><td>Drafter</td></tr>
+      <tr><td>One slow endpoint starves the others</td><td>Workers wait on slow responses, up to the timeout.</td><td>Per-endpoint concurrency limit and a shorter timeout. Both proposed by the drafter, values undecided.</td><td>Notes raise both as questions</td></tr>
+      <tr><td>Retries arrive together when an endpoint recovers</td><td>Many events for one endpoint become due at once.</td><td>Jitter on the backoff and a cap on the interval.</td><td>Notes list jitter and a cap; linking them to this risk is the drafter's</td></tr>
+      <tr><td>Customers process an event twice</td><td>Delivery is at-least-once and the notes say customers do not dedupe.</td><td>Not decided. The contract is documented already. <span class="tbd">TBD: customer communication</span></td><td>Notes</td></tr>
+      <tr><td>Customers who rely on ordering break</td><td>Order holds today by accident. Retried events arrive late.</td><td>Not decided. <span class="tbd">TBD: find who depends on it</span></td><td>Notes</td></tr>
+      <tr><td>A healthy endpoint is disabled</td><td>The threshold for "fails for too long" is not set.</td><td><span class="tbd">TBD: threshold and how to re-enable</span></td><td>Drafter</td></tr>
+      <tr><td>Rollback strands events</td><td>Events queued or failed in the new store are invisible to the old path.</td><td><span class="tbd">TBD: drain or hand-off plan</span></td><td>Drafter</td></tr>
+      <tr><td>Stored payloads cost more than expected</td><td>Retention may be 30 days. The notes say storage cost is unknown.</td><td><span class="tbd">TBD: size it from volume</span></td><td>Notes</td></tr>
+      <tr><td>Nobody notices the queue is stuck</td><td>The notes do not mention metrics, alerts or an on-call owner.</td><td><span class="tbd">TBD: metrics, alerts, runbook</span></td><td>Drafter</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="security" data-nav="Security">
+    <h2>Stored payloads, replay and outbound calls each need a guard</h2>
+    <p>The notes do not discuss security. The change adds a store of customer payloads, an entry point that re-sends them, and an email. The positions below come from the organisation's security guidance and are proposals for the author to confirm. <span class="model">proposed</span></p>
+    <ul class="rules">
+      <li><strong>Replay is authorised per account.</strong> Every request to list or replay events is checked on the server against the account that owns the endpoint. An endpoint id or event id in a request grants nothing on its own.</li>
+      <li><strong>Stored payloads are encrypted at rest and expire in code.</strong> A scheduled job or a time-to-live deletes each payload when retention ends, whatever period is chosen. Payload bodies are not written to logs.</li>
+      <li><strong>The disable email carries no payload content and is rate limited per owner.</strong> A flapping endpoint must not produce a stream of mail.</li>
+      <li><strong>Workers call endpoints over HTTPS with certificate checks on,</strong> and refuse URLs that resolve to private, loopback or cloud metadata addresses.</li>
+    </ul>
+    <p class="missing">Whether today's delivery path already enforces the last point, and whether any registered endpoint uses plain HTTP: not stated in the notes. If some do, the guidance conflicts with continuing to deliver to those endpoints, and the owner of the security guidance has to rule on it.</p>
+  </section>
+
+  <section id="questions" data-nav="Open questions">
+    <h2>What the author has not decided</h2>
+    <p>The first four are the author's "not sure" list. The notes also leave volume and reviewers open. The rest are gaps the drafter found. The notes name one owner, the author, "for now".</p>
+    <ul class="qs">
+      <li><span>Which queue: Kafka delay topics, a polled Postgres table, or SQS with delay?</span><span class="chip" data-s="proposed">Lean: Postgres</span><small>Owner: author, for now · Needed by: <span class="tbd">TBD</span></small></li>
+      <li><span>How long are payloads kept for replay? The notes float 30 days and say the storage cost is unknown. The drafter adds: are delivered events kept too?</span><span class="chip" data-s="open">Open</span><small>Owner: author, for now · Needs volume numbers</small></li>
+      <li><span>Can one slow endpoint starve others, and is a per-endpoint concurrency limit the answer?</span><span class="chip" data-s="proposed">Proposed: add a limit</span><small>Owner: author, for now · Needed by: <span class="tbd">TBD</span></small></li>
+      <li><span>What replaces the 30 s timeout?</span><span class="chip" data-s="open">Open</span><small>Owner: author, for now · Needed by: <span class="tbd">TBD</span></small></li>
+      <li><span>What is the event volume? The notes say it still has to be pulled from metrics. Every sizing question waits on it.</span><span class="chip" data-s="open">Open</span><small>Owner: author, for now · To be pulled from metrics</small></li>
+      <li><span>What are the first backoff interval and the cap?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>Does the first attempt go through the queue, and if so how much delay does that add for a healthy endpoint?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>What counts as a failed attempt, and does anything fail without retry?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>How long is "too long" before an endpoint is disabled, is it shorter or longer than the 24 h retry window, what happens to its events while it is disabled, and how is it re-enabled?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>How many customers depend on ordering or skip dedupe, which ones, and what do we tell them?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Before the first customer-facing phase</small></li>
+      <li><span>What does shadow mode mean for a webhook, given that sending twice is not acceptable?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Before rollout starts</small></li>
+      <li><span>On rollback, what happens to events already in the new queue?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Before rollout starts</small></li>
+      <li><span>What exactly does replay do: failed events only or any event, a fresh 24 h of retries or one attempt, and how many events per request?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li>
+      <li><span>Do any registered endpoints use plain HTTP or private addresses today?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needs the security guidance owner if yes</small></li>
+      <li><span>Who reviews this, and by when is a decision needed?</span><span class="chip" data-s="open">Open</span><small>Owner: author, for now</small></li>
+    </ul>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li><a href="evals/inputs/design-brief.md">Rough notes: webhook delivery retries</a>. The only input from the author. Everything marked as from the notes traces to it.</li>
+      <li><a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html">Amazon SQS delay queues, AWS documentation</a>. Source for the 15 minute maximum delay.</li>
+      <li>Organisation security guidance applied in the security section: data-protection/sensitive-data, authorization/access-control, authorization/state-changing-operations, validation/notifications, validation/untrusted-input.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Attention Is All You Need, explained</title>
+<meta name="description" content="How the Transformer replaces recurrence with attention, and what the 2017 paper does and does not show.">
+<!-- One of: explainer | postmortem | paper | article | pr | design | sysdesign. verify.sh reads it. -->
+<meta name="ape-type" content="paper">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Paper · Attention Is All You Need · Vaswani et al., Google, NIPS 2017, arXiv 1706.03762 v7</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>Attention without recurrence or convolution beat the best English to German translation models of 2017</h1>
+    <p class="dek">In 2017 the dominant translation models were recurrent or convolutional. Recurrent ones read a sentence one token at a time, which blocks parallel work inside a sentence. This paper replaces both with attention, an operation that lets every token read every other token in one parallel step, and calls the result the Transformer. For a backend engineer who wants to know what a Transformer computes, this page walks the mechanism and then the evidence: 28.4 BLEU on English to German, more than 2.0 above the best earlier result, after 3.5 days of training on 8 GPUs. The paper reports translation quality and an estimated training cost. It reports nothing about serving speed.</p>
+    <div class="facts">
+      <div class="fact"><b>28.4</b><span>BLEU on WMT 2014 English to German, for the larger of two model sizes. The best earlier result was 26.36, from an ensemble (Table 2)</span></div>
+      <div class="fact"><b>3.5 days</b><span>Training time for the big model on one machine with 8 NVIDIA P100 GPUs (section 5.2)</span></div>
+      <div class="fact"><b class="w">41.8</b><span>BLEU on English to French for one model, not an ensemble, in the abstract and Table 2. The body text of section 6.1 says 41.0</span></div>
+    </div>
+  </header>
+
+  <section id="idea">
+    <ol class="recap wide"><li><b>Tokens become vectors</b>Each token is turned into a list of 512 numbers in the base model, and a signal for its position is added.</li><li><b>Every token reads every other</b>Self-attention gives each token a weighted blend of all tokens in the sentence.</li><li><b>Each position is refined</b>A small feed-forward network runs on each position separately.</li><li><b>The pair is stacked</b>Attention then feed-forward repeats in 6 layers on the input side and 6 on the output side.</li><li><b>Output comes one token at a time</b>The decoder predicts the next token, appends it and runs again.</li></ol>
+  </section>
+
+  <section id="problem" data-nav="The problem">
+    <h2>Recurrent models wait on the previous token, so one sentence cannot be processed in parallel</h2>
+    <p>The task is sequence transduction: turn one sequence into another, such as an English sentence into a German one. When the paper was written, the established approach was the recurrent neural network. A recurrent network walks the sentence in order and keeps a running state. The state at position t is computed from the state at position t−1 and the token at position t.</p>
+    <p>That is a loop whose every iteration depends on the one before, so it cannot fan out. The authors put it this way: the "inherently sequential nature precludes parallelization within training examples". A second cost follows from the same shape. For the last token to be influenced by the first, the information has to survive every step between them, and the paper cites earlier work that long paths make such long-range links harder to learn.</p>
+    <figure class="fig wide" id="fig-paths">
+      <div class="fig-scroll"><svg viewBox="0 0 960 250" role="img" aria-label="Two layers compared on five tokens. In a recurrent layer each token waits for the one before, so the first token is four hops from the last and the steps run in sequence. In a self-attention layer the last token reads each of the other tokens directly, one hop each, and all positions are computed in parallel.">
+        <text class="tk" x="30" y="16">Recurrent layer</text>
+        <text class="ts c" x="270" y="84">each step waits for the one before</text>
+        <rect class="n" x="30" y="100" width="64" height="50" rx="10"/><text class="tm c" x="62" y="130">x1</text>
+        <rect class="n" x="134" y="100" width="64" height="50" rx="10"/><text class="tm c" x="166" y="130">x2</text>
+        <rect class="n" x="238" y="100" width="64" height="50" rx="10"/><text class="tm c" x="270" y="130">x3</text>
+        <rect class="n" x="342" y="100" width="64" height="50" rx="10"/><text class="tm c" x="374" y="130">x4</text>
+        <rect class="n warn" x="446" y="100" width="64" height="50" rx="10"/><text class="tm c" x="478" y="130">x5</text>
+        <path class="e" d="M98 125H130"/><path class="e" d="M202 125H234"/><path class="e" d="M306 125H338"/><path class="e" d="M410 125H442"/>
+        <path class="dim" d="M62 180H478M62 174V186M478 174V186"/>
+        <text class="tm c" x="270" y="204">4 hops from first to last</text>
+        <text class="ts c" x="270" y="232">sequential operations: O(n)</text>
+        <text class="tk" x="560" y="16">Self-attention layer</text>
+        <text class="ts c" x="748" y="40">reads each one directly</text>
+        <rect class="n" x="560" y="100" width="56" height="50" rx="10"/><text class="tm c" x="588" y="130">x1</text>
+        <rect class="n" x="640" y="100" width="56" height="50" rx="10"/><text class="tm c" x="668" y="130">x2</text>
+        <rect class="n" x="720" y="100" width="56" height="50" rx="10"/><text class="tm c" x="748" y="130">x3</text>
+        <rect class="n" x="800" y="100" width="56" height="50" rx="10"/><text class="tm c" x="828" y="130">x4</text>
+        <rect class="n flow" x="880" y="100" width="56" height="50" rx="10"/><text class="tm c" x="908" y="130">x5</text>
+        <path class="e flow" d="M908 96Q748 20 588 96"/><path class="e flow" d="M908 96Q788 40 668 96"/><path class="e flow" d="M908 96Q828 60 748 96"/><path class="e flow" d="M908 96Q868 76 828 96"/>
+        <path class="dim" d="M588 180H908M588 174V186M908 174V186"/>
+        <text class="tm c" x="748" y="204">1 hop between any two</text>
+        <text class="ts c" x="748" y="232">sequential operations: O(1)</text>
+      </svg></div>
+      <div class="legend"><span><i class="warn"></i>waits on every earlier step</span><span><i class="flow"></i>reads all positions at once</span></div>
+      <figcaption><b>Path length and parallelism.</b> Five tokens stand in for a sentence of length n. The O(n) and O(1) figures are from Table 1 of the paper. Only the last token's reads are drawn on the right; every token does the same.</figcaption>
+    </figure>
+    <p>Convolutional models, the other family the paper compares against, do compute all positions in parallel. Their cost is depth: the number of operations needed to relate two positions grows with the distance between them, "linearly for ConvS2S and logarithmically for ByteNet". The Transformer drops both recurrence and convolution and connects every pair of positions directly.</p>
+  </section>
+
+  <section id="terms" data-nav="Terms">
+    <h2>The paper assumes a vocabulary that backend work does not teach</h2>
+    <dl class="terms wide">
+      <div><dt>Token</dt><dd>A unit of text: a word or a piece of a word. The paper splits sentences into sub-word pieces.</dd></div>
+      <div><dt>Vector, embedding</dt><dd>A fixed-length list of numbers that stands for a token. An embedding is the learned table that maps each token to its vector. In the base model every vector is 512 numbers wide.</dd></div>
+      <div><dt>Parameters, training</dt><dd>Parameters are the numbers inside the model. Training adjusts them, a small step at a time, to make the model's outputs match examples. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>Layer</dt><dd>One stage of computation that takes a vector per token and returns a new vector per token. Models stack layers.</dd></div>
+      <div><dt>Feed-forward network</dt><dd>A fixed chain of matrix multiplications with a simple non-linear function between them. It has no loop and no memory of other positions.</dd></div>
+      <div><dt>Convolutional network</dt><dd>A model in which each position is computed from a small fixed window of neighbouring positions. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>Encoder, decoder</dt><dd>The encoder reads the input sentence and produces one vector per input token. The decoder uses those vectors to write the output sentence.</dd></div>
+      <div><dt>Dot product</dt><dd>Multiply two vectors element by element and add up the results. A larger result means the vectors point in more similar directions. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>Softmax</dt><dd>A function that turns a list of scores into positive weights that sum to 1, with the largest scores taking most of the weight. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>BLEU</dt><dd>An automatic score for machine translation, based on how much the output overlaps with human reference translations. Higher is better. The paper uses it without defining it. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>Ensemble</dt><dd>Several trained models whose predictions are combined. It usually scores higher than one model and costs more to train and run. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>Development set, test set</dt><dd>Two held-back sets of examples. Settings are tuned on the development set and the final score is reported on the test set. <span class="note">General background, not from the source.</span></dd></div>
+      <div><dt>FLOPs</dt><dd>Floating point operations, used in the paper as a count of the arithmetic spent on training.</dd></div>
+    </dl>
+  </section>
+
+  <section id="attention" data-nav="Attention">
+    <h2>Attention is a key-value lookup that returns a weighted blend instead of one match</h2>
+    <p>The paper describes attention in terms a backend engineer already uses: it maps "a query and a set of key-value pairs to an output". A hash map does that too. It compares the query with the keys, finds the one that matches exactly and returns its value. Attention changes one thing. Every key matches to some degree, and the output is the sum of all the values, each weighted by how well its key matched the query.</p>
+    <p>The lookup comparison stops there. Nothing is stored and nothing matches exactly. Queries, keys and values are all vectors, the match is a dot product, and the model learns during training how to produce the three vectors for each token.</p>
+    <p>In self-attention the queries, keys and values all come from the same sentence. Each token asks its question of every token, itself included, and receives a blend back. The example below uses a sentence from the paper's Figure 4, where the token <i>its</i> has to be linked to the thing it refers to.</p>
+    <p class="cue" data-l="Watch"><span>the weight row at step 3. Softmax concentrates almost all of the weight on one token.</span></p>
+    <figure class="fig stepper wide" id="fig-attention">
+      <div class="stage fig-scroll"><svg viewBox="0 0 960 456" role="img" aria-label="Four steps of scaled dot-product attention for the token its in the sentence The Law will never be perfect but its application. Step 1: every token produces a key and a value, and its also produces a query. Step 2: the query is scored against every key. Step 3: scaling and softmax turn the scores into weights that sum to 1, with most of the weight on Law. Step 4: the new vector for its is the weighted sum of all values, mostly the value of Law."><rect class="n" x="29" y="24" width="60" height="40" rx="10"/><text class="t c" x="59" y="49">The</text><rect class="n" x="123" y="24" width="64" height="40" rx="10"/><text class="t c" x="155" y="49">Law</text><rect class="n" x="221" y="24" width="60" height="40" rx="10"/><text class="t c" x="251" y="49">will</text><rect class="n" x="315" y="24" width="72" height="40" rx="10"/><text class="t c" x="351" y="49">never</text><rect class="n" x="421" y="24" width="52" height="40" rx="10"/><text class="t c" x="447" y="49">be</text><rect class="n" x="507" y="24" width="86" height="40" rx="10"/><text class="t c" x="550" y="49">perfect</text><rect class="n" x="627" y="24" width="60" height="40" rx="10"/><text class="t c" x="657" y="49">but</text><rect class="n flow" x="721" y="24" width="56" height="40" rx="10"/><text class="t c" x="749" y="49">its</text><rect class="n" x="811" y="24" width="120" height="40" rx="10"/><text class="t c" x="871" y="49">application</text><g data-s="1"><text class="tm c" x="59" y="86">key, value</text><text class="tm c" x="155" y="86">key, value</text><text class="tm c" x="251" y="86">key, value</text><text class="tm c" x="351" y="86">key, value</text><text class="tm c" x="447" y="86">key, value</text><text class="tm c" x="550" y="86">key, value</text><text class="tm c" x="657" y="86">key, value</text><text class="tm c" x="749" y="86">key, value</text><text class="tm c" x="871" y="86">key, value</text><text class="tm c tb" x="749" y="104">query</text></g><g data-s="2"><text class="tk" x="28" y="134">Match score: the query of its against the key of each token</text><path class="rail" d="M28 214H932"/><rect class="n" x="41" y="194" width="36" height="20" rx="4"/><rect class="n" x="137" y="152" width="36" height="62" rx="4"/><rect class="n" x="233" y="200" width="36" height="14" rx="4"/><rect class="n" x="333" y="204" width="36" height="10" rx="4"/><rect class="n" x="429" y="202" width="36" height="12" rx="4"/><rect class="n" x="532" y="190" width="36" height="24" rx="4"/><rect class="n" x="639" y="206" width="36" height="8" rx="4"/><rect class="n" x="731" y="184" width="36" height="30" rx="4"/><rect class="n" x="853" y="174" width="36" height="40" rx="4"/></g><g data-s="3"><text class="tk" x="28" y="246">Weights: scores scaled, then passed through softmax, so they sum to 1</text><path class="rail" d="M28 334H932"/><rect class="n" x="41" y="331" width="36" height="3" rx="1"/><rect class="n flow" x="137" y="264" width="36" height="70" rx="4"/><rect class="n" x="233" y="331" width="36" height="3" rx="1"/><rect class="n" x="333" y="331" width="36" height="3" rx="1"/><rect class="n" x="429" y="331" width="36" height="3" rx="1"/><rect class="n" x="532" y="331" width="36" height="3" rx="1"/><rect class="n" x="639" y="331" width="36" height="3" rx="1"/><rect class="n" x="731" y="329" width="36" height="5" rx="1"/><rect class="n" x="853" y="322" width="36" height="12" rx="4"/></g><g data-s="4"><path class="e flow" d="M155 340V384H640"/><text class="ts c" x="408" y="374">mostly the value of Law</text><rect class="n ok" x="644" y="356" width="288" height="56" rx="10"/><text class="t c" x="788" y="381">New vector for its</text><text class="ts c" x="788" y="400">weighted sum of all values</text></g><text data-at="1" class="t tb" x="28" y="444">Each token produces a query, a key and a value from its own vector.</text><text data-at="2" class="t tb" x="28" y="444">The query of its is compared with every key: one dot product per token.</text><text data-at="3" class="t tb" x="28" y="444">Scaling and softmax turn the scores into weights that sum to 1.</text><text data-at="4" class="t tb" x="28" y="444">The output for its is all the values, blended by those weights.</text></svg></div>
+      <ol class="cap"><li><strong>Make three vectors per token.</strong><span>Each token's vector is multiplied by three learned matrices to give a query, a key and a value. Here only the query of <i>its</i> is followed.</span></li><li><strong>Score the query against every key.</strong><span>One dot product per token. A higher score means that key is a better match for this query.</span></li><li><strong>Scale, then softmax.</strong><span>Each score is divided by the square root of the key width, then softmax turns the scores into weights that sum to 1.</span></li><li><strong>Blend the values.</strong><span>The new vector for <i>its</i> is the sum of every token's value times its weight. It now carries information from <i>Law</i>.</span></li></ol>
+      <div class="legend"><span><i class="flow"></i>the token asking, and where its weight lands</span><span><i class="ok"></i>the result</span></div>
+      <figcaption><b>One token's attention, step by step.</b> The sentence and the strong link from <i>its</i> to <i>Law</i> are from Figure 4 of the paper (one head in layer 5 of 6). The comma token is left out. The bar heights are illustrative; the paper prints no weight values.</figcaption>
+    </figure>
+    <p>The paper writes the four steps as one formula:</p>
+    <pre class="code"><b>Attention</b>(Q, K, V) = <b>softmax</b>( Q Kᵀ / √d_k ) V
+<span class="c">Q, K, V   matrices holding one query, key and value per token, one row each</span>
+<span class="c">Q Kᵀ      every query dotted with every key: an n by n table of scores</span>
+<span class="c">d_k       the width of a key vector, 64 in the base model</span></pre>
+    <p>The matrix form is where the parallelism comes from. Every token's query is scored against every key in one matrix multiplication, with no dependency between rows. The paper prefers dot products to the alternative, additive attention, on practical grounds: the dot-product form is "much faster and more space-efficient in practice, since it can be implemented using highly optimized matrix multiplication code".</p>
+    <p>The division by √d_k is a fix for training. The authors "suspect" that with wide vectors the dot products grow large and push softmax into a region where training barely moves the parameters. The observation behind it is cited from other work: without scaling, dot-product attention does worse than additive attention at large widths. The explanation is the authors' suspicion.</p>
+  </section>
+
+  <section id="heads" data-nav="Heads">
+    <h2>Eight heads run side by side because one blend can only average</h2>
+    <p>One attention operation gives each token a single weighted average. The paper wants each token to draw on "different representation subspaces at different positions", and notes that with one attention operation "averaging inhibits this". Its answer is multi-head attention: multiply the queries, keys and values by 8 different sets of learned matrices, run attention on each result in parallel, then join the 8 outputs and pass them through one more learned matrix. Each parallel copy is called a head.</p>
+    <p>Each of the 8 heads works on vectors 64 wide instead of 512, so the paper says the total cost is "similar to that of single-head attention with full dimensionality". In the paper's ablation, an experiment that changes part of the model and retrains, a single head scores 0.9 BLEU below the 8-head base model, 16 heads match it and 32 heads score lower (Table 3, rows A).</p>
+    <p>Figure 4 of the paper shows what two heads learned for the example sentence. In layer 5, one head links <i>its</i> sharply to <i>Law</i> and a second puts weight on <i>application</i>. The authors describe these heads as "apparently involved in anaphora resolution", meaning working out what a pronoun refers to. That is their reading of a few plotted examples, not a measured result.</p>
+  </section>
+
+  <section id="stack" data-nav="The model">
+    <h2>The whole model is that operation plus a small per-token network, stacked six times</h2>
+    <p>The encoder is 6 identical layers. Each layer has two parts: multi-head self-attention, then a feed-forward network applied "to each position separately and identically". In the base model the feed-forward part widens each 512-number vector to 2048, applies a simple non-linear function and narrows it back. The decoder is also 6 layers, with one extra attention part in each that reads the encoder's output.</p>
+    <figure class="fig wide" id="fig-model">
+      <div class="fig-scroll"><svg viewBox="0 0 960 392" role="img" aria-label="The Transformer as two rows. Top row, the encoder: source tokens are embedded with position added, then pass through an encoder layer of self-attention and feed-forward, repeated 6 times. Bottom row, the decoder: the output tokens so far are embedded with position added, then pass through a decoder layer of masked self-attention, attention over the encoder output and feed-forward, repeated 6 times, then a softmax that gives the probability of each next token. A dashed loop feeds the chosen token back into the decoder input.">
+        <rect class="n" x="30" y="62" width="120" height="60" rx="10"/><text class="t c" x="90" y="88">Source</text><text class="ts c" x="90" y="108">tokens</text>
+        <rect class="n" x="190" y="62" width="130" height="60" rx="10"/><text class="t c" x="255" y="88">Embed</text><text class="ts c" x="255" y="108">add position</text>
+        <rect class="bnd" x="350" y="30" width="320" height="108" rx="16"/><text class="tk" x="364" y="50">Encoder layer, repeated 6 times</text>
+        <rect class="n flow" x="365" y="62" width="130" height="60" rx="10"/><text class="t c" x="430" y="88">Self-attention</text><text class="ts c" x="430" y="108">all source tokens</text>
+        <rect class="n" x="525" y="62" width="130" height="60" rx="10"/><text class="t c" x="590" y="88">Feed-forward</text><text class="ts c" x="590" y="108">per position</text>
+        <path class="e" d="M154 92H186"/><path class="e" d="M324 92H361"/><path class="e" d="M499 92H521"/>
+        <path class="e flow" d="M590 126V254"/><text class="ts" x="602" y="176">encoder output,</text><text class="ts" x="602" y="194">read as keys and values</text>
+        <rect class="n" x="30" y="258" width="120" height="60" rx="10"/><text class="t c" x="90" y="284">Output</text><text class="ts c" x="90" y="304">tokens so far</text>
+        <rect class="n" x="190" y="258" width="130" height="60" rx="10"/><text class="t c" x="255" y="284">Embed</text><text class="ts c" x="255" y="304">add position</text>
+        <rect class="bnd" x="350" y="226" width="460" height="108" rx="16"/><text class="tk" x="364" y="246">Decoder layer, repeated 6 times</text>
+        <rect class="n flow" x="365" y="258" width="130" height="60" rx="10"/><text class="t c" x="430" y="284">Self-attention</text><text class="ts c" x="430" y="304">masked: past only</text>
+        <rect class="n flow" x="525" y="258" width="130" height="60" rx="10"/><text class="t c" x="590" y="284">Attention</text><text class="ts c" x="590" y="304">on encoder output</text>
+        <rect class="n" x="685" y="258" width="112" height="60" rx="10"/><text class="t c" x="741" y="284">Feed-forward</text><text class="ts c" x="741" y="304">per position</text>
+        <rect class="n ok" x="840" y="258" width="100" height="60" rx="10"/><text class="t c" x="890" y="284">Softmax</text><text class="ts c" x="890" y="304">after linear</text>
+        <path class="e" d="M154 288H186"/><path class="e" d="M324 288H361"/><path class="e" d="M499 288H521"/><path class="e" d="M659 288H681"/><path class="e" d="M801 288H836"/>
+        <path class="e ok" d="M890 254V214"/><text class="ts c" x="890" y="186">probability of</text><text class="ts c" x="890" y="204">each next token</text>
+        <path class="e dash" d="M890 322V372H90V322"/><text class="ts c" x="490" y="362">pick a token, append it, run the decoder again</text>
+      </svg></div>
+      <div class="legend"><span><i class="flow"></i>attention, the part this paper is about</span><span><i class="ok"></i>the prediction</span><span><i></i>supporting parts</span></div>
+      <figcaption><b>The Transformer, redrawn left to right from Figure 1 of the paper.</b> Left out for space: after every attention and feed-forward part, the part's input is added back to its output and the sum is rescaled (layer normalisation).</figcaption>
+    </figure>
+    <p>The figure contains three attention boxes, and they differ only in where the queries, keys and values come from.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Where</th><th>Queries come from</th><th>Keys and values come from</th><th>What it allows</th></tr></thead><tbody>
+      <tr><td>Encoder self-attention</td><td>The previous encoder layer</td><td>The same place</td><td>Each input token reads all input tokens</td></tr>
+      <tr><td>Decoder self-attention</td><td>The previous decoder layer</td><td>The same place, masked</td><td>Each output token reads the output tokens up to and including itself, never later ones</td></tr>
+      <tr><td>Encoder-decoder attention</td><td>The previous decoder layer</td><td>The encoder's output</td><td>Each output token reads all input tokens</td></tr>
+    </tbody></table></div>
+    <p>The mask is what keeps the decoder honest. A translation is produced one token at a time, each token chosen with knowledge of the ones before it. The mask blocks every link from a position to a later one, so the prediction for position i "can depend only on the known outputs at positions less than i".</p>
+    <p>The mask also explains how a model that writes one token at a time can train in parallel. During training the correct translation is already known, so the decoder is given all of it, shifted one position to the right, and the mask stops each position from seeing its own answer. The paper states the shift and the mask; that this lets every output position train in one pass is this page's reading of them. <span class="model">assumption</span></p>
+    <p>The dashed loop in the figure is the part the paper does not remove. Generating a translation is still sequential: the decoder runs once per output token, "consuming the previously generated symbols as additional input when generating the next". The authors name "making generation less sequential" as a goal for later work.</p>
+  </section>
+
+  <section id="position" data-nav="Word order">
+    <h2>With no loop, word order has to be added to the input as data</h2>
+    <p>A recurrent network knows the order of tokens because it visits them in order. Attention has no such built-in order: the weighted sum treats every position the same way. The paper says so directly: with no recurrence and no convolution, "we must inject some information about the relative or absolute position of the tokens".</p>
+    <p>The fix is a positional encoding: a vector as wide as the embedding, different for each position, added to each token's embedding before the first layer. The paper builds it from sine and cosine waves of different frequencies instead of learning it. The authors "hypothesized" that this form lets the model attend by relative position.</p>
+    <p>In the one comparison reported, the choice made little difference. Learned position vectors gave "nearly identical results": 25.7 BLEU against 25.8 on the development set (Table 3, row E). The authors kept the sine version because it "may allow the model to extrapolate to sequence lengths longer than the ones encountered during training". The paper does not test that.</p>
+  </section>
+
+  <section id="trade" data-nav="The trade">
+    <h2>Self-attention buys short paths and parallelism, and pays with work that grows as the square of the length</h2>
+    <p>Section 4 and Table 1 of the paper compare layer types on three measures: total work per layer, how many operations must run one after another, and the longest path a signal travels between two positions. Here n is the sequence length, d the vector width, k the convolution kernel size and r the size of a neighbourhood.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Layer type</th><th>Work per layer</th><th>Sequential operations</th><th>Longest path</th></tr></thead><tbody>
+      <tr><td>Self-attention</td><td><code>O(n² · d)</code></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
+      <tr><td>Recurrent</td><td><code>O(n · d²)</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
+      <tr><td>Convolutional</td><td><code>O(k · n · d²)</code></td><td><code>O(1)</code></td><td><code>O(log_k(n))</code></td></tr>
+      <tr><td>Self-attention, restricted to a neighbourhood</td><td><code>O(r · n · d)</code></td><td><code>O(1)</code></td><td><code>O(n/r)</code></td></tr>
+    </tbody></table></div>
+    <p>The first row is the trade. Scoring every query against every key is a full pairwise comparison of the sentence with itself, so the work grows with n². The paper argues this is acceptable for translation because a self-attention layer is cheaper than a recurrent one whenever n is smaller than d, "which is most often the case" for sentences cut into sub-word tokens.</p>
+    <p>For much longer inputs that argument fails. The authors suggest restricting each position to a neighbourhood of r positions, the last row, which gives up the one-hop path. They write "we plan to investigate this approach further in future work". The restricted variant is in the table as analysis; the paper never runs it.</p>
+  </section>
+
+  <section id="results" data-nav="Results">
+    <h2>The small model beat every earlier system on English to German at the lowest training cost listed</h2>
+    <p>The paper trains two sizes. The base model has 65 million parameters and trained for 100,000 steps, which took 12 hours. The big model has 213 million parameters, vectors 1024 wide and 16 heads, and trained for 300,000 steps, which took 3.5 days. Both ran on one machine with 8 NVIDIA P100 GPUs. The English to German training set, from the public WMT 2014 benchmark, is about 4.5 million sentence pairs. ConvS2S, ByteNet, GNMT + RL and MoE in the figure are earlier translation models from other papers.</p>
+    <figure class="fig wide" id="fig-results">
+      <div class="fig-scroll"><svg viewBox="0 0 960 392" role="img" aria-label="Horizontal bars of BLEU score on English to German, sorted high to low, with each model's estimated training cost in FLOPs. Transformer big 28.4, cost 2.3 times 10 to the 19. Transformer base 27.3, cost 3.3 times 10 to the 18. ConvS2S ensemble 26.36, cost 7.7 times 10 to the 19. GNMT plus RL ensemble 26.30, cost 1.8 times 10 to the 20. MoE 26.03, cost 2.0 times 10 to the 19. ConvS2S 25.16, cost 9.6 times 10 to the 18. GNMT plus RL 24.6, cost 2.3 times 10 to the 19. ByteNet 23.75, cost not listed. The two Transformer bars are highlighted."><text class="tk" x="300" y="12">BLEU on newstest2014, English to German</text><text class="tk" x="930" y="12" text-anchor="end">estimated training cost, FLOPs</text><path class="rail" d="M300 22V356"/><path class="rail" d="M296 356H770"/><path class="rail" d="M450 356V362M600 356V362M750 356V362"/><g data-nocheck><text class="tm c" x="300" y="380">0</text><text class="tm c" x="450" y="380">10</text><text class="tm c" x="600" y="380">20</text><text class="tm c" x="750" y="380">30 BLEU</text></g><text class="t r" x="288" y="48" text-anchor="end">Transformer (big)</text><rect class="n flow" x="300" y="30" width="426.0" height="26" rx="4"/><text class="tm tb" x="736" y="48">28.4</text><text class="ts" x="930" y="48" text-anchor="end">2.3 × 10¹⁹</text><text class="t r" x="288" y="88" text-anchor="end">Transformer (base)</text><rect class="n flow" x="300" y="70" width="409.5" height="26" rx="4"/><text class="tm tb" x="720" y="88">27.3</text><text class="ts" x="930" y="88" text-anchor="end">3.3 × 10¹⁸</text><text class="t r" x="288" y="128" text-anchor="end">ConvS2S ensemble</text><rect class="n" x="300" y="110" width="395.4" height="26" rx="4"/><text class="tm" x="705" y="128">26.36</text><text class="ts" x="930" y="128" text-anchor="end">7.7 × 10¹⁹</text><text class="t r" x="288" y="168" text-anchor="end">GNMT + RL ensemble</text><rect class="n" x="300" y="150" width="394.5" height="26" rx="4"/><text class="tm" x="704" y="168">26.30</text><text class="ts" x="930" y="168" text-anchor="end">1.8 × 10²⁰</text><text class="t r" x="288" y="208" text-anchor="end">MoE</text><rect class="n" x="300" y="190" width="390.5" height="26" rx="4"/><text class="tm" x="700" y="208">26.03</text><text class="ts" x="930" y="208" text-anchor="end">2.0 × 10¹⁹</text><text class="t r" x="288" y="248" text-anchor="end">ConvS2S</text><rect class="n" x="300" y="230" width="377.4" height="26" rx="4"/><text class="tm" x="687" y="248">25.16</text><text class="ts" x="930" y="248" text-anchor="end">9.6 × 10¹⁸</text><text class="t r" x="288" y="288" text-anchor="end">GNMT + RL</text><rect class="n" x="300" y="270" width="369.0" height="26" rx="4"/><text class="tm" x="679" y="288">24.6</text><text class="ts" x="930" y="288" text-anchor="end">2.3 × 10¹⁹</text><text class="t r" x="288" y="328" text-anchor="end">ByteNet</text><rect class="n" x="300" y="310" width="356.2" height="26" rx="4"/><text class="tm" x="666" y="328">23.75</text><text class="ts" x="930" y="328" text-anchor="end">not listed</text></svg></div>
+      <div class="legend"><span><i class="flow"></i>this paper</span><span><i></i>earlier models, as reported in their own papers</span></div>
+      <figcaption><b>English to German, from Table 2 of the paper.</b> BLEU on the newstest2014 test set, with the axis starting at zero. Training cost is the authors' estimate, not a measurement, and the table prints one cost per Transformer, not one per language pair.</figcaption>
+    </figure>
+    <p>The big model scores 28.4, which is 2.04 BLEU above the best earlier entry, an ensemble at 26.36 (the paper says "more than 2.0"; the difference is derived here from Table 2). The base model, at 27.3, already beats every earlier entry, and its estimated cost of 3.3 × 10¹⁸ FLOPs is the lowest the table lists (ByteNet has no cost entry).</p>
+    <p>The cost claim needs care for the big model. The table caption says "a fraction of the training cost", and that holds for the base model against everything, and for the big model against the two ensembles. Against single models it does not: the big Transformer's 2.3 × 10¹⁹ is equal to GNMT + RL, slightly above MoE at 2.0 × 10¹⁹ and more than double ConvS2S at 9.6 × 10¹⁸.</p>
+    <p>These costs are also not measured. The authors estimate them by "multiplying the training time, the number of GPUs used, and an estimate of the sustained single-precision floating-point capacity of each GPU". <span class="model">estimate</span> The baselines are "other model architectures from the literature", not models these authors ran.</p>
+    <h3>English to French is a narrower win</h3>
+    <p>On the larger English to French task, 36M sentences, the big model scores 41.8 in Table 2. The best earlier single model there is MoE at 40.56 and the best ensemble is 41.29. The paper claims a single-model record on this task and a training cost "less than 1/4" of the previous best model's.</p>
+    <p>Two details cut against a clean story. The base model scores 38.1 on English to French, below every earlier entry in the table, the lowest of which is 39.2. And the paper disagrees with itself on the headline number: the abstract and Table 2 say 41.8, while the text of section 6.1 says 41.0. If 41.0 is right, the model is below both ensembles in the table (41.16 and 41.29) and the record holds among single models only, which is all the abstract claims.</p>
+    <p class="missing">Why section 6.1 says 41.0 and Table 2 says 41.8: not stated in the source.</p>
+  </section>
+
+  <section id="ablation" data-nav="Ablations">
+    <h2>Varying the base model shows which choices carry the result</h2>
+    <p>Section 6.2 varies the base model "in different ways" and reports English to German BLEU on a development set, newstest2013. These scores are not comparable with the test scores above, which come from a different set and from a model averaged over several saved checkpoints.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Change from the base model</th><th>BLEU, development set</th><th>What the authors conclude</th></tr></thead><tbody>
+      <tr><td>None (base: 8 heads, 6 layers)</td><td>25.8</td><td>Reference point</td></tr>
+      <tr><td>1 head, keys 512 wide</td><td>24.9</td><td>Single-head attention is 0.9 BLEU worse</td></tr>
+      <tr><td>32 heads, keys 16 wide</td><td>25.4</td><td>Quality "also drops off with too many heads"</td></tr>
+      <tr><td>8 heads, keys 16 wide instead of 64</td><td>25.1</td><td>A smaller key hurts; a better match function than the dot product "may be beneficial"</td></tr>
+      <tr><td>2 layers instead of 6</td><td>23.7</td><td>"Bigger models are better"</td></tr>
+      <tr><td>8 layers instead of 6</td><td>25.5</td><td>Not discussed. It is below the base model, against "bigger models are better"</td></tr>
+      <tr><td>No dropout</td><td>24.6</td><td>Dropout is "very helpful in avoiding over-fitting"</td></tr>
+      <tr><td>Learned positions instead of sine waves</td><td>25.7</td><td>"Nearly identical"</td></tr>
+      <tr><td>The big model (several settings changed at once)</td><td>26.4</td><td>Best BLEU in the table</td></tr>
+    </tbody></table></div>
+    <p class="aside">Selected rows of Table 3. Dropout is a training technique that randomly zeroes some values so the model does not memorise its training data (general background, not from the source). The paper reports one score per row and no spread across runs.</p>
+    <p>Most of these gaps are under one BLEU point, and the paper gives no measure of how much a score moves between two training runs of the same setting. Read the table as direction, not as precise ranking.</p>
+  </section>
+
+  <section id="parsing" data-nav="Second task">
+    <h2>On a second task, parsing, it came close to the top of the table without leading it</h2>
+    <p>To check that the model is not specific to translation, the authors apply it to English constituency parsing: given a sentence, output its grammatical structure as a tree. They use a 4-layer Transformer with vectors 1024 wide and, by their account, little task-specific tuning. Results are F1 scores, where higher is better, on Section 23 of the Wall Street Journal corpus.</p>
+    <p>Trained on about 40K sentences, the model scores 91.3. In what the paper calls a semi-supervised setting, which adds larger corpora of about 17M sentences, it scores 92.7. The paper summarises this as "better results than all previously reported models with the exception of the Recurrent Neural Network Grammar".</p>
+    <p>Table 4 bears that out with one addition. The Recurrent Neural Network Grammar appears twice, at 91.7 in the 40K setting and at 93.3 in a variant the table labels generative, and both are above the Transformer. The table also lists a multi-task model at 93.0, above 92.7, which the paper's sentence does not mention.</p>
+  </section>
+
+  <section id="limits" data-nav="Not shown">
+    <h2>The evidence is two translation benchmarks and one parsing test, all scored automatically</h2>
+    <h3>What the authors' own text leaves open</h3>
+    <ul>
+      <li>Long inputs are future work. Restricted attention for "large inputs and outputs such as images, audio and video" is planned, not built.</li>
+      <li>Generation is still one token at a time.</li>
+      <li>The dot product may not be the best way to score a match (Table 3, rows B).</li>
+      <li>The reason for the √d_k scaling is a suspicion.</li>
+      <li>The search settings used when generating translations were "chosen after experimentation on the development set".</li>
+    </ul>
+    <h3>Not reported in the paper</h3>
+    <ul>
+      <li>Serving cost. There is no inference latency, throughput or memory number anywhere in the paper.</li>
+      <li>Spread across runs. No result has an error bar or a repeat count.</li>
+      <li>Human judgement of translation quality. The scores are automatic: BLEU, plus a second automatic measure, perplexity, in Table 3, which this page leaves out.</li>
+      <li>A speed comparison on the same hardware. The paper gives only its own step times, about 0.4 seconds for the base model and 1.0 for the big one, and estimates the baselines' costs.</li>
+      <li>Any test of the claim that sine-wave positions extend to longer sentences.</li>
+    </ul>
+    <p class="aside note">This page covers only what the 2017 paper shows. The later use of this architecture in large language models is general background and is not evidenced here.</p>
+  </section>
+
+  <section id="check" data-nav="Check yourself">
+    <h2>Test whether you can predict what the model does</h2>
+    <div class="checks">
+      <details class="check"><summary>Why can a self-attention layer compute all positions of a sentence at once when a recurrent layer cannot?</summary><p class="hint"><b>Hint.</b> Ask what each position needs as input before it can start.</p><p class="ans"><b>Answer.</b> A recurrent position needs the finished state of the position before it. A self-attention position needs only the previous layer's vectors, which already exist for every token, so all rows of the score table can be computed together. See the section on the problem and the formula.</p></details>
+      <details class="check"><summary>You feed the encoder a whole book instead of one sentence. Which column of the layer comparison hurts first, and what does the paper offer?</summary><p class="hint"><b>Hint.</b> Look at how the work per layer depends on n.</p><p class="ans"><b>Answer.</b> Work per layer grows with the square of the length. The paper's argument that self-attention is cheap relies on n being smaller than d. For long inputs it proposes attention restricted to a neighbourhood, at the price of longer paths, and does not test it.</p></details>
+      <details class="check"><summary>What is wrong with this summary: "The Transformer produces its translation in one parallel step"?</summary><p class="hint"><b>Hint.</b> Follow the dashed loop in the model figure.</p><p class="ans"><b>Answer.</b> Parallelism applies across positions inside each layer. Output is still generated one token at a time, each new token fed back into the decoder. The authors list less sequential generation as future work.</p></details>
+      <details class="check"><summary>The positional encoding is removed and nothing else changes. What can the model no longer tell apart?</summary><p class="hint"><b>Hint.</b> Attention is a weighted sum over tokens. What does a sum ignore?</p><p class="ans"><b>Answer.</b> Two sentences with the same words in a different order. Nothing in attention itself depends on where a token sits, which is why the paper says position information must be injected.</p></details>
+      <details class="check"><summary>Is "the big Transformer was cheaper to train than every model it beat" supported by Table 2?</summary><p class="hint"><b>Hint.</b> Compare its cost with the single models, not only the ensembles.</p><p class="ans"><b>Answer.</b> No. On English to German its estimated cost equals GNMT + RL and is above MoE and ConvS2S. It is cheaper than the two ensembles. The base model is the one that is cheapest overall.</p></details>
+    </div>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li><a href="https://arxiv.org/abs/1706.03762">Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser and Polosukhin, Attention Is All You Need</a>. arXiv 1706.03762, version 7 of 2 Aug 2023; first submitted 12 Jun 2017; presented at NIPS 2017. Every number and quote on this page is from <a href="https://arxiv.org/pdf/1706.03762">the PDF of this version</a>, except the submission date, which is from the arXiv abstract page.</li>
+      <li><a href="https://github.com/tensorflow/tensor2tensor">tensor2tensor</a>, the code the authors say they used to train and evaluate. Not read for this page.</li>
+    </ul>
+    <p class="aside">The text was read in full from the PDF. Figures 1 to 4 were read as images; Figure 5 was not used. Definitions marked as general background, the hash map comparison and the bar heights in the attention figure are this page's own and are not from the paper.</p>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

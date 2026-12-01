@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ape-design gains a references folder its SKILL.md never names</title>
+<meta name="description" content="A review guide for commit 6eef2a0: what moved, what was copied, what landed in no file, and where the new review skill disagrees with the skill it audits.">
+<meta name="ape-type" content="pr">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Code change · ape-design and ape-design-review · commit 6eef2a0 · 17 Oct 2026</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>ape-design gains a references folder its SKILL.md never names</h1>
+    <p class="dek">For the maintainer reviewing commit <code>6eef2a0</code>. The message says catalogs and layouts were extracted into <code>references/</code>. At this commit <code>SKILL.md</code> does not point to those files, keeps both recipes inline, and loses content that lands in no file. The new review skill carries a different name and rule numbering from the skill it audits.</p>
+    <div class="facts">
+      <div class="fact"><b>5</b><span>Files changed: one modified, four added</span></div>
+      <div class="fact"><b>+896 −265</b><span>Lines added and removed</span></div>
+      <div class="fact"><b>0</b><span>Mentions of <code>references/</code> in the new <code>ape-design/SKILL.md</code></span></div>
+      <div class="fact"><b>0</b><span>Tests or checks changed</span></div>
+    </div>
+  </header>
+
+  <section id="claims" data-nav="Message vs files">
+    <h2>One commit-message bullet is contradicted by the files and three hold only in part</h2>
+    <p class="aside"><strong>Read, not run.</strong> Every finding comes from the diff and the files at this commit, plus the old <code>SKILL.md</code> at its parent. The audit commands and install commands inside the skills were not executed. There is no pull request, so there is no description, review thread or check result to draw on. The guide describes this commit, not the current tip of the branch.</p>
+    <p>Array UI is the component library that <code>ape-design</code> tells an agent to build with. The skill calls each must-follow rule an invariant. The old file also used two terms that appear below: an archetype is an outline for one kind of page (landing, blog, docs), and a nudge is a small landing-page cue such as a version badge. The commit message has five bullets; the table sets each beside what the files show.</p>
+    <p>What an agent is newly told to do: check that the fonts load before anything else (Invariant 1), frame every page in <code>PageShell</code> (Invariant 3) and build the footer to a fixed pattern (Invariant 4). Tooltip wrapping and visual rhythm were sub-sections before and are now Invariants 5 and 6. The install command gains <code>page-shell</code>, <code>navbar</code>, <code>footer</code> and <code>tooltip</code>.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>The message says</th><th>The files show</th><th>Matches</th></tr></thead>
+      <tbody>
+        <tr><td>Add ape-design-review skill for auditing UI against Array UI invariants</td><td>The directory is <code>ape-design-review/</code>. Its front matter says <code>name: array-ui-review</code> and "Pairs with the array-ui skill" (<code>ape-design-review/SKILL.md:2-3</code>). The sibling skill is named <code>ape-design</code>.</td><td>Partly: the skill exists under another name</td></tr>
+        <tr><td>Refactor ape-design SKILL.md to focus on core invariants and workflows</td><td>One prime directive and two rules that sub-headings called invariants become six numbered invariants (<code>SKILL.md:19-70</code>). The old "Execution Workflow" section is removed; a self-audit checklist replaces it (<code>SKILL.md:345-353</code>). <code>SKILL.md:15</code> now says the agent must follow "this workflow and rules"; the old line said "this design system".</td><td>Invariants yes. The file names a workflow and no longer has a workflow section.</td></tr>
+        <tr><td>Extract detailed component catalogs into references/components.md</td><td>The catalog leaves <code>SKILL.md</code> and appears in <code>references/components.md:32-82</code> with props added. <code>SKILL.md</code> has no line that tells an agent the file exists. An agent that loads only <code>SKILL.md</code> has no reason to open it. <span class="model">assumption</span></td><td>Moved, not linked</td></tr>
+        <tr><td>Extract full production layouts into references/recipes.md</td><td>Both layouts are also inline in <code>SKILL.md:131-341</code>. The old file had prose outlines and short fragments, not full layouts, so this is new code written twice, not code moved out.</td><td>No: added in two places</td></tr>
+        <tr><td>Add design token specifications to references/tokens.css</td><td>A new file with no predecessor in the repository. Five palette values written in <code>SKILL.md</code> are absent from it or match only a dark-mode token; <code>SKILL.md</code> does not say which mode three of them are for.</td><td>Yes, with conflicts</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="size" data-nav="Size">
+    <h2>SKILL.md grows by 30 lines, and the recipes now exist twice</h2>
+    <p><code>ape-design/SKILL.md</code> goes from 323 lines to 353. The "Production Layout Recipes" section alone is 211 lines, and the same code is in <code>references/recipes.md</code>.</p>
+    <figure class="fig wide" id="fig-size">
+      <div class="fig-scroll"><svg viewBox="0 0 960 384" role="img" aria-label="Bars drawn to scale. SKILL.md before the commit is 323 lines, with install, catalog and archetype sections as its largest parts. SKILL.md after is 353 lines, of which the recipes section is 211. The three new reference files are components.md at 82 lines, recipes.md at 273 lines and tokens.css at 163 lines. The page shell and landing recipes are tinted in both SKILL.md and recipes.md because the code exists in both.">
+        <text class="t" x="188" y="50" text-anchor="end">SKILL.md before</text>
+        <rect class="n" x="200" y="28" width="36" height="34" rx="4"/>
+        <rect class="n" x="236" y="28" width="22" height="34" rx="4"/>
+        <rect class="n" x="258" y="28" width="26" height="34" rx="4"/>
+        <rect class="n" x="284" y="28" width="136" height="34" rx="4"/><text class="ts c" x="352" y="50">Install</text>
+        <rect class="n" x="420" y="28" width="50" height="34" rx="4"/>
+        <rect class="n" x="470" y="28" width="112" height="34" rx="4"/><text class="ts c" x="526" y="50">Catalog</text>
+        <rect class="n" x="582" y="28" width="240" height="34" rx="4"/><text class="ts c" x="702" y="50">Archetypes, journeys</text>
+        <rect class="n" x="822" y="28" width="24" height="34" rx="4"/>
+        <text class="tm" x="856" y="50">323</text>
+
+        <text class="t" x="188" y="110" text-anchor="end">SKILL.md after</text>
+        <rect class="n" x="200" y="88" width="36" height="34" rx="4"/>
+        <rect class="n" x="236" y="88" width="110" height="34" rx="4"/><text class="ts c" x="291" y="110">Invariants</text>
+        <rect class="n" x="346" y="88" width="44" height="34" rx="4"/>
+        <rect class="n" x="390" y="88" width="70" height="34" rx="4"/><text class="ts c" x="425" y="110">Install</text>
+        <rect class="n flow" x="460" y="88" width="422" height="34" rx="4"/><text class="ts c tb" x="671" y="110">Recipes: 211 lines</text>
+        <rect class="n" x="882" y="88" width="24" height="34" rx="4"/>
+        <text class="tm" x="916" y="110">353</text>
+
+        <text class="tk" x="200" y="158">New files in ape-design/references/</text>
+        <text class="t" x="188" y="194" text-anchor="end">components.md</text>
+        <rect class="n" x="200" y="172" width="164" height="34" rx="4"/><text class="ts c" x="282" y="194">Catalog, with props</text>
+        <text class="tm" x="374" y="194">82</text>
+
+        <text class="t" x="188" y="246" text-anchor="end">recipes.md</text>
+        <rect class="n" x="200" y="224" width="98" height="34" rx="4"/><text class="ts c" x="249" y="246">Fonts</text>
+        <rect class="n flow" x="298" y="224" width="218" height="34" rx="4"/><text class="ts c tb" x="407" y="246">Page shell recipe</text>
+        <rect class="n flow" x="516" y="224" width="230" height="34" rx="4"/><text class="ts c tb" x="631" y="246">Landing recipe</text>
+        <text class="tm" x="756" y="246">273</text>
+
+        <text class="t" x="188" y="298" text-anchor="end">tokens.css</text>
+        <rect class="n" x="200" y="276" width="326" height="34" rx="4"/><text class="ts c" x="363" y="298">Design tokens</text>
+        <text class="tm" x="536" y="298">163</text>
+
+        <g data-nocheck>
+          <path class="rail" d="M200 334H906"/><path class="rail" d="M200 334V340M400 334V340M600 334V340M800 334V340"/>
+          <text class="tm c" x="200" y="360">0</text><text class="tm c" x="400" y="360">100</text><text class="tm c" x="600" y="360">200</text><text class="tm c" x="800" y="360">300 lines</text>
+        </g>
+      </svg></div>
+      <div class="legend"><span><i></i>exists once</span><span><i class="flow"></i>recipe code present in both SKILL.md and recipes.md</span></div>
+      <figcaption><b>Lines per file, drawn to scale.</b> Segments follow section headings; unlabelled segments are the front matter, the palette and short rule sections. Counts from <code>wc -l</code> on each file at the commit and its parent.</figcaption>
+    </figure>
+    <p>The two copies are not kept in step. The landing page recipe is 113 lines in each file and one comment line differs. The page shell recipe has already diverged: <code>SKILL.md:144</code> exports <code>SiteShell</code>, <code>recipes.md:98</code> exports <code>LayoutShell</code>, and a plain <code>diff</code> of <code>SKILL.md:134-226</code> against <code>recipes.md:54-155</code> marks 89 lines, 40 on the <code>SKILL.md</code> side and 49 on the other. The <code>recipes.md</code> version passes <code>href</code> and <code>target</code> to <code>Button</code> (<code>recipes.md:117</code>); the <code>Button</code> entry in <code>components.md:43</code> lists neither prop.</p>
+  </section>
+
+  <section id="moved" data-nav="Where it went">
+    <h2>Six of the seven old sections lose content that lands in no file</h2>
+    <p>The old <code>SKILL.md</code> had seven numbered sections. Each row below follows one of them. Mode A installs components through the shadcn registry; Mode B installs the <code>array-ui</code> npm package. The right-hand lane holds what was deleted and has no copy in <code>SKILL.md</code> or in <code>references/</code>.</p>
+    <figure class="fig wide" id="fig-moved">
+      <div class="fig-scroll"><svg viewBox="0 0 960 478" role="img" aria-label="Seven rows, one per section of the old SKILL.md, across three lanes. The zero percent custom CSS rule stays as Invariant 2. LLM endpoints: three of four URLs go to components.md, the registry index URL is in no file. Installation: stays in shorter form, Mode A is repeated in components.md, the Mode B import examples are in no file. Visual language: stays with two hex values changed, the rule against gradients, neon and bouncy buttons is in no file. Component catalog: goes to components.md with props, five entries are in no file. Archetypes and journeys: Invariants 5 and 6 and the landing page as code stay, the landing code is repeated in recipes.md, the blog and docs archetypes and two of five nudges are in no file. Execution workflow: the checklist covers part, the step about planning the narrative journey is in no file.">
+        <text class="tk" x="0" y="20">Old section and its lines</text>
+        <text class="tk" x="250" y="20">Stays in SKILL.md</text>
+        <text class="tk" x="490" y="20">Now in references/</text>
+        <text class="tk" x="730" y="20">In no file at this commit</text>
+
+        <text class="t" x="0" y="58">0% custom CSS rule</text><text class="tm" x="0" y="78">lines 19 to 26</text>
+        <rect class="n" x="250" y="36" width="220" height="50" rx="10"/><text class="ts c" x="360" y="57">Invariant 2, with three</text><text class="ts c" x="360" y="75">component names added</text>
+
+        <text class="t" x="0" y="120">LLM endpoints</text><text class="tm" x="0" y="140">lines 30 to 39</text>
+        <rect class="n flow" x="490" y="98" width="220" height="50" rx="10"/><text class="ts c" x="600" y="119">components.md: three</text><text class="ts c" x="600" y="137">of the four URLs</text>
+        <rect class="n gone" x="730" y="98" width="220" height="50" rx="10"/><text class="ts c" x="840" y="119">The registry.json</text><text class="ts c" x="840" y="137">index URL</text>
+
+        <text class="t" x="0" y="182">Installation modes</text><text class="tm" x="0" y="202">lines 43 to 107</text>
+        <rect class="n" x="250" y="160" width="220" height="50" rx="10"/><text class="ts c" x="360" y="190">Section 3, shorter</text>
+        <rect class="n flow" x="490" y="160" width="220" height="50" rx="10"/><text class="ts c" x="600" y="181">components.md repeats</text><text class="ts c" x="600" y="199">the Mode A steps</text>
+        <rect class="n gone" x="730" y="160" width="220" height="50" rx="10"/><text class="ts c" x="840" y="181">Mode B import examples</text><text class="ts c" x="840" y="199">for Next.js and Astro</text>
+
+        <text class="t" x="0" y="244">Visual language</text><text class="tm" x="0" y="264">lines 111 to 132</text>
+        <rect class="n" x="250" y="222" width="220" height="50" rx="10"/><text class="ts c" x="360" y="243">Section 2, with two</text><text class="ts c" x="360" y="261">hex values changed</text>
+        <rect class="n gone" x="730" y="222" width="220" height="50" rx="10"/><text class="ts c" x="840" y="243">Rule: no gradients, neon</text><text class="ts c" x="840" y="261">or bouncy buttons</text>
+
+        <text class="t" x="0" y="306">Component catalog</text><text class="tm" x="0" y="326">lines 136 to 188</text>
+        <rect class="n flow" x="490" y="284" width="220" height="50" rx="10"/><text class="ts c" x="600" y="305">components.md, with</text><text class="ts c" x="600" y="323">props per component</text>
+        <rect class="n gone" x="730" y="284" width="220" height="50" rx="10"/><text class="ts c" x="840" y="305">Five entries, such as</text><text class="ts c" x="840" y="323">ThemeToggle</text>
+
+        <text class="t" x="0" y="368">Archetypes and journeys</text><text class="tm" x="0" y="388">lines 192 to 308</text>
+        <rect class="n" x="250" y="346" width="220" height="50" rx="10"/><text class="ts c" x="360" y="367">Invariants 5 and 6;</text><text class="ts c" x="360" y="385">landing page as code</text>
+        <rect class="n flow" x="490" y="346" width="220" height="50" rx="10"/><text class="ts c" x="600" y="367">recipes.md repeats the</text><text class="ts c" x="600" y="385">landing page code</text>
+        <rect class="n gone" x="730" y="346" width="220" height="50" rx="10"/><text class="ts c" x="840" y="367">Blog and docs archetypes,</text><text class="ts c" x="840" y="385">two of five nudges</text>
+
+        <text class="t" x="0" y="430">Execution workflow</text><text class="tm" x="0" y="450">lines 312 to 323</text>
+        <rect class="n" x="250" y="408" width="220" height="50" rx="10"/><text class="ts c" x="360" y="429">Section 5 checklist</text><text class="ts c" x="360" y="447">covers part of it</text>
+        <rect class="n gone" x="730" y="408" width="220" height="50" rx="10"/><text class="ts c" x="840" y="429">Step: plan the narrative</text><text class="ts c" x="840" y="447">journey first</text>
+      </svg></div>
+      <div class="legend"><span><i></i>kept in SKILL.md</span><span><i class="flow"></i>in a references file</span><span><i class="gone"></i>deleted, no copy (dashed)</span></div>
+      <figcaption><b>Where each old section went.</b> Line numbers are from <code>ape-design/SKILL.md</code> at the parent commit. A blank lane means nothing from that section landed there. "In no file" was checked by searching the four <code>ape-design</code> files at this commit.</figcaption>
+    </figure>
+    <p>The two nudges with no trace are the instant command copy and the exploration jump (old <code>SKILL.md:235-247</code>). Smaller deletions the figure does not draw: the instruction to detect which install mode a project uses (old <code>SKILL.md:45</code>) and the explicit "use Gutter, use Container, Stack, Row, Grid" spacing lines (old <code>SKILL.md:130-132</code>).</p>
+    <p>Three deletions have knock-on effects. The old <code>SKILL.md:39</code> told the agent where to look up an unfamiliar component: the per-component registry URL or <code>llms-full.txt</code>. That instruction is gone, and the URLs now sit only in <code>components.md</code>, the file <code>SKILL.md</code> does not name. The catalog had 42 entries and <code>components.md</code> has 40: five were removed (<code>Progress</code>, <code>StepNav</code>, <code>ThemeToggle</code> with <code>ThemeScript</code>, <code>Typography</code>, <code>VersionSelector</code>) and three added (<code>PageShell</code>, <code>ClusterState</code>, <code>LatencyDistribution</code>). Yet <code>SKILL.md:37</code> tells the agent to use <code>ThemeScript</code>, both page shell recipes import <code>ThemeToggle</code>, and the review skill searches for it (<code>ape-design-review/SKILL.md:38</code>). And <code>README.md:48</code>, which the commit does not touch, still describes <code>ape-design</code> as covering "page archetypes"; only the landing page survives, as code.</p>
+    <p class="missing">Why any of the content in the right-hand lane was removed: not stated in the commit.</p>
+  </section>
+
+  <section id="files" data-nav="Read in order">
+    <h2>Read the invariants first and the review skill last</h2>
+    <ul class="files">
+      <li><code>ape-design/SKILL.md</code><span class="chip" data-s="modified">modified</span><span class="delta"><i>+295</i> <u>-265</u></span><span class="why">Start here. <code>SKILL.md:19-70</code> holds the six invariants; everything else in the commit is judged against them. Then skim the inline recipes (<code>SKILL.md:131-341</code>) knowing they are repeated below.</span></li>
+      <li><code>ape-design/references/components.md</code><span class="chip" data-s="added">added</span><span class="delta"><i>+82</i> <u>-0</u></span><span class="why">The catalog that left <code>SKILL.md</code>, now with props. Compare against the old lines 136 to 188 for the five missing entries.</span></li>
+      <li><code>ape-design/references/recipes.md</code><span class="chip" data-s="added">added</span><span class="delta"><i>+273</i> <u>-0</u></span><span class="why">Only the root layout block (<code>recipes.md:29-46</code>) has no counterpart in <code>SKILL.md</code>. Diff sections 2 and 3 against the inline copies.</span></li>
+      <li><code>ape-design/references/tokens.css</code><span class="chip" data-s="added">added</span><span class="delta"><i>+163</i> <u>-0</u></span><span class="why">Check the palette in <code>SKILL.md:76-82</code> against these values. They do not all agree.</span></li>
+      <li><code>ape-design-review/SKILL.md</code><span class="chip" data-s="added">added</span><span class="delta"><i>+83</i> <u>-0</u></span><span class="why">Eight audit commands, a five-item checklist and a report format. Check each command against the invariant it cites.</span></li>
+    </ul>
+  </section>
+
+  <section id="review-skill" data-nav="Review skill">
+    <h2>The review skill cites the wrong invariant number and checks two rules ape-design no longer states</h2>
+    <p>The review skill lists eight search commands, each with a comment naming the rule it enforces. Set beside <code>ape-design/SKILL.md</code> from the same commit, two comments cite "Invariant 1" for the custom CSS rule, which is now Invariant 2; Invariant 1 is font enforcement. Two commands enforce rules that this commit removes from <code>ape-design</code> or never adds to it.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Command looks for</th><th>Rule its comment cites</th><th>Where ape-design states that rule at this commit</th></tr></thead>
+      <tbody>
+        <tr><td>Extra <code>.css</code> files under <code>src/</code></td><td>"Invariant 1: 0% Custom CSS"</td><td>Invariant 2 (<code>SKILL.md:39</code>). The number is off by one.</td></tr>
+        <tr><td><code>&lt;style</code> blocks</td><td>"Invariant 1: 0% Custom CSS"</td><td>Invariant 2. Same mismatch.</td></tr>
+        <tr><td>An inline <code>style</code> prop that sets margin, padding, background or color</td><td>"Must use Gutter or Layout primitives"</td><td>Invariant 2 (<code>SKILL.md:44</code>).</td></tr>
+        <tr><td><code>shadow-md</code> and larger</td><td>"flat card surfaces with 1px hairlines"</td><td>"Zero heavy drop shadows" (<code>SKILL.md:92</code>).</td></tr>
+        <tr><td>Tailwind gradient classes</td><td>"Gradients are strictly prohibited"</td><td>Nowhere. The old <code>SKILL.md:129</code> said "Zero arbitrary gradients"; this commit deletes that line.</td></tr>
+        <tr><td><code>rounded-full</code>, <code>rounded-2xl</code>, <code>rounded-3xl</code></td><td>"Buttons must be machined with radius-md / 6px"</td><td>Not in <code>SKILL.md</code>. The deleted old <code>SKILL.md:129</code> also banned "rounded bouncy buttons". <code>tokens.css:40</code> defines the 6px radius and <code>tokens.css:43</code> also defines a pill radius of 9999px. The pattern matches any element, not only buttons.</td></tr>
+        <tr><td>Every <code>&lt;Button</code>, <code>&lt;ThemeToggle</code>, <code>&lt;PingStatus</code></td><td>"Must be wrapped in Tooltip"</td><td>Invariant 5 (<code>SKILL.md:63</code>). The search returns wrapped and unwrapped uses alike; the comment leaves the parent check to the reader.</td></tr>
+        <tr><td>The hex <code>#e60012</code></td><td>"must be <code>#ff3344</code> in dark mode"</td><td><code>SKILL.md:79</code> and <code>tokens.css:142</code>. Until this commit, <code>SKILL.md</code> itself gave <code>#e60012</code> as the dark value.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The five-item checklist that follows the commands (fonts, <code>PageShell</code>, footer, visual rhythm, tooltips) maps onto Invariants 1, 3, 4, 6 and 5 without citing numbers, so it does not share the mismatch. The commands hard-code <code>src/</code> although the sentence above them says "or the project root" (<code>ape-design-review/SKILL.md:15</code>).</p>
+  </section>
+
+  <section id="risk" data-nav="Risks">
+    <h2>What could mislead an agent that loads these skills</h2>
+    <p>These files are instructions: the blast radius is every agent run that loads them. "None seen" means the commit contains no mitigation.</p>
+    <div class="tblwrap wide"><table class="tbl">
+      <thead><tr><th>Risk</th><th>Who is exposed</th><th>What the files show</th><th>Mitigation in the commit</th></tr></thead>
+      <tbody>
+        <tr><td>Reference files may never be opened</td><td>Any run of <code>ape-design</code></td><td>The strings <code>references/</code>, <code>components.md</code>, <code>recipes.md</code> and <code>tokens.css</code> do not occur in <code>SKILL.md</code>. The component catalog and props are only in <code>components.md</code>. That an agent will therefore skip them is an inference. <span class="model">assumption</span></td><td>None seen</td></tr>
+        <tr><td>Two copies of each recipe drift</td><td>Maintainers; agents that read both</td><td>Already divergent: <code>SiteShell</code> against <code>LayoutShell</code>, 89 lines marked by <code>diff</code>. The Mode A install steps are a third duplicated block (<code>components.md:7-28</code>).</td><td>None seen</td></tr>
+        <tr><td>Recipes may conflict with the rule they sit under</td><td>Any run of either skill</td><td>Invariant 2 says layout and spacing must be composed "exclusively" from Array UI components and <code>.aui-*</code> classes. The recipes use Tailwind utilities such as <code>mb-2</code>, <code>max-w-3xl</code> and <code>flex items-center gap-2</code> (<code>SKILL.md:163</code>, <code>253</code>, <code>313</code>). Against that reading, the invariants themselves prescribe utilities (<code>SKILL.md:54</code>, <code>58-60</code>). Whether utilities count as custom CSS is not stated; the old <code>SKILL.md:322</code> did ban "arbitrary margin/padding utilities". The review skill's inline-style search does not match class names.</td><td>None seen</td></tr>
+        <tr><td>Invariant 1 asks for CSS that Invariant 2 forbids</td><td>Any run of either skill</td><td>Invariant 1 has the agent write an <code>@import</code> and a <code>body</code> rule into <code>globals.css</code> (<code>SKILL.md:28-35</code>). Invariant 2 says custom CSS "MUST REMAIN 0% AT ALL TIMES" (<code>SKILL.md:41</code>) and states no exemption. The review skill exempts <code>globals.css</code>, <code>styles.css</code>, <code>tokens.css</code> and <code>shadcn.css</code> by file name (<code>ape-design-review/SKILL.md:19</code>).</td><td>Partial: the exemption exists only in the review skill</td></tr>
+        <tr><td>Palette in prose and in tokens disagree</td><td>Anyone who copies a hex value</td><td>Light border <code>#dfded9</code> in <code>SKILL.md:77</code>, <code>#e5e0d3</code> in <code>tokens.css:64</code>. Light text <code>#2b2a30</code> against <code>#2d2c33</code> (<code>tokens.css:61</code>). Rose <code>#f43f5e</code> (<code>SKILL.md:82</code>) is not in <code>tokens.css</code>. Emerald <code>#10b981</code> is the dark value only; light green is <code>#059669</code> (<code>tokens.css:22</code>). Amber <code>#cc9900</code> appears only as the dark-mode border of the quote box, <code>--aui-maxim-border</code> (<code>tokens.css:123</code>); the amber accent is <code>#d97706</code> (<code>tokens.css:23</code>).</td><td>None seen</td></tr>
+        <tr><td>Skill is found under one name and called another</td><td>Anyone invoking the review skill; the README</td><td>Directory <code>ape-design-review</code>, front matter <code>array-ui-review</code>, and a pointer to an "array-ui skill"; no skill in the repository has that name at this commit. Every other <code>SKILL.md</code> at this commit has a front matter name equal to its directory name. <code>README.md</code> has no row for the new skill under either name.</td><td>None seen</td></tr>
+        <tr><td>Recipes need components the install step omits</td><td>A fresh project following <code>SKILL.md</code> top to bottom</td><td>The inline recipes import <code>theme-toggle</code>, <code>social-pill</code>, <code>maxim</code> and <code>stat-card</code>; the install command at <code>SKILL.md:117</code> lists none of the four.</td><td>Partial: <code>SKILL.md:115</code> says to install what is required</td></tr>
+        <tr><td>Fonts loaded that no rule names</td><td>Pages that import <code>tokens.css</code></td><td><code>tokens.css:1</code> loads Space Grotesk and Plus Jakarta Sans as well as the three fonts Invariant 1 names. Its variables are <code>--aui-font-*</code>; Invariant 1 and the checklist use <code>--font-sans</code>.</td><td>None seen</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Rollback.</b> The commit modifies one existing file and adds four. A search of the tree at this commit finds no other file that refers to the new ones (the review skill only exempts the file name <code>tokens.css</code>), so a revert restores the old single-file skill.</p>
+    <p><b>Tests.</b> The commit changes no test or check, and <code>git show --stat</code> lists none for either skill. Nothing verifies that a file named in one skill exists, or that the review skill's rule numbers match.</p>
+    <p class="missing">Whether the skill loader resolves a skill by directory name or by the front matter name: not stated in the source.</p>
+    <p class="missing">Whether the <code>@aui/aui</code> package maps <code>--font-sans</code> to <code>--aui-font-sans</code>: not stated in the source.</p>
+  </section>
+
+  <section id="verify" data-nav="Verify">
+    <h2>Six commands reproduce the findings</h2>
+    <p>Run from the repository root. All are read-only, and all were run while writing this guide; the expected result is in the comment.</p>
+<pre class="code"><span class="c"># 1. SKILL.md never names the reference files: prints 0</span>
+git show 6eef2a0:ape-design/SKILL.md \
+  | <b>grep -c</b> -e "references/" -e "components.md" \
+            -e "recipes.md" -e "tokens.css"
+
+<span class="c"># 2. SKILL.md grew: prints 323, then 353</span>
+git show 6eef2a0~1:ape-design/SKILL.md | <b>wc -l</b>
+git show 6eef2a0:ape-design/SKILL.md   | <b>wc -l</b>
+
+<span class="c"># 3. Landing recipe is in both files: one comment line differs</span>
+D=6eef2a0:ape-design
+<b>diff</b> &lt;(git show $D/SKILL.md | sed -n '229,341p') \
+     &lt;(git show $D/references/recipes.md | sed -n '161,273p')
+<span class="c">#    Page shell recipe: 40 lines marked &lt; and 49 marked &gt;</span>
+<b>diff</b> &lt;(git show $D/SKILL.md | sed -n '134,226p') \
+     &lt;(git show $D/references/recipes.md | sed -n '54,155p')
+
+<span class="c"># 4. Deleted content has no copy: prints nothing</span>
+for f in SKILL.md references/components.md references/recipes.md \
+         references/tokens.css
+do
+  git show 6eef2a0:ape-design/$f \
+    | <b>grep -n -i</b> -e "archetype" -e "registry.json" \
+                 -e "array-ui/nextjs" -e "gradient"
+done
+
+<span class="c"># 5. The review skill's name and its rule numbers</span>
+git show 6eef2a0:ape-design-review/SKILL.md | <b>sed -n</b> '2p;18p;21p'
+git show 6eef2a0:ape-design/SKILL.md | <b>grep -n</b> "^### Invariant"
+
+<span class="c"># 6. Palette values in SKILL.md absent from tokens.css: prints nothing</span>
+git show 6eef2a0:ape-design/references/tokens.css \
+  | <b>grep -n -i</b> -e "dfded9" -e "2b2a30" -e "f43f5e"</pre>
+  </section>
+
+  <section id="questions" data-nav="Open questions">
+    <h2>Seven questions for the author</h2>
+    <p>The first two decide whether the refactor does what its message says. The rest are consistency fixes. This ordering is the guide's, not the author's; the guide gives no verdict.</p>
+    <ul class="qs">
+      <li><span>Should <code>SKILL.md</code> say when to read each file in <code>references/</code>?</span><span class="chip" data-s="open">Open</span><small>Found in review. Nothing in <code>SKILL.md</code> leads to the catalog.</small></li>
+      <li><span>Should the two inline recipes leave <code>SKILL.md</code>, as "extract" in the commit message implies?</span><span class="chip" data-s="open">Open</span><small>They are 211 of its 353 lines and one has already diverged from its copy.</small></li>
+      <li><span>Was everything in the "in no file" lane removed on purpose: the blog and docs archetypes, two nudges, the Mode B imports, five catalog entries, the gradient rule and the registry index URL?</span><span class="chip" data-s="open">Open</span><small>Not stated in the commit. <code>README.md:48</code> still advertises page archetypes.</small></li>
+      <li><span>Which name is right for the review skill, and which skill does it pair with?</span><span class="chip" data-s="open">Open</span><small>Directory <code>ape-design-review</code>, name <code>array-ui-review</code>, pairs with "array-ui"; the sibling is <code>ape-design</code>.</small></li>
+      <li><span>Which palette is authoritative, the prose in <code>SKILL.md</code> or <code>tokens.css</code>?</span><span class="chip" data-s="open">Open</span><small>Border, text, rose, amber and light-mode green differ.</small></li>
+      <li><span>Do Tailwind utility classes count as custom CSS under Invariant 2?</span><span class="chip" data-s="open">Open</span><small>The recipes use them; the invariant says "exclusively" Array UI components and <code>.aui-*</code> classes.</small></li>
+      <li><span>Should the review skill cite invariants by name, and should the gradient and radius rules return to <code>ape-design</code>?</span><span class="chip" data-s="proposed">Proposed</span><small>Reviewer's suggestion, not in the commit. Names survive renumbering; today two audit commands enforce rules their paired skill does not state.</small></li>
+    </ul>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li>Commit <code>6eef2a0</code>, "Add Array UI review skill and modularize design references", 17 Oct 2026, in the local <code>ape-skills</code> repository: its message, its diff and the five files at that commit, read with <code>git show 6eef2a0:&lt;path&gt;</code>.</li>
+      <li><code>ape-design/SKILL.md</code> and <code>README.md</code> at the parent commit <code>55912e7</code>, for the before state.</li>
+      <li>Repository-wide checks at the commit: <code>git grep</code> over the whole tree for the front matter names of every <code>SKILL.md</code> and for references to the new files.</li>
+      <li>No pull request, issue or check run exists for this change. Nothing outside the repository was consulted, including the Array UI site the skill links to.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

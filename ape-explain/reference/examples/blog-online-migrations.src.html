@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stripe moved hundreds of millions of subscriptions to a new table in four checked steps</title>
+<meta name="description" content="A 2017 Stripe engineering post on splitting subscriptions out of the Customer record while the API stayed up: a four-step pattern, an offline backfill, and production comparisons that flag any mismatch.">
+<meta name="ape-type" content="article">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+
+<main class="doc">
+  <div class="topbar"><span>Article · Online migrations at scale · Stripe Engineering blog, Jacqueline Xu, February 2, 2017</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+
+  <header class="head">
+    <h1>Stripe moved hundreds of millions of subscriptions to a new table in four checked steps</h1>
+    <p class="dek">A 2017 Stripe engineering post on splitting subscriptions out of the Customer record while the API stayed up: a four-step pattern, an offline backfill, and production comparisons that flag any mismatch.</p>
+    <div class="facts">
+      <div class="fact"><b>Hundreds of millions</b><span>Subscriptions objects moved, as the author states</span></div>
+      <div class="fact"><b>4</b><span>steps: dual write, switch reads, switch writes, delete</span></div>
+      <div class="fact"><b>A few hundred</b><span>lines of code changed at once, at most, per the author</span></div>
+    </div>
+  </header>
+
+  <section id="why" data-nav="Why it is hard">
+    <h2>One big change would be too slow, too visible and too easy to get wrong</h2>
+    <p class="lede">The author, Jacqueline Xu, names three constraints that rule out a single cutover.</p>
+    <p>The first is scale. To make the point, the post imagines one second per object: at that rate, migrating one hundred million objects in sequence would take over three years. The real work also lands on the production database, which is serving customers at the same moment.</p>
+    <p>The second is uptime. The post says Stripe does all infrastructure upgrades online, with no planned maintenance windows, so the Subscriptions service could not be paused. The migration had to run while every service kept operating.</p>
+    <p>The third is accuracy. The subscriptions data is used in many places in the codebase, and the author argues that changing thousands of lines at once would almost certainly miss edge cases. Every service had to keep seeing correct data throughout. Most of what follows is machinery for meeting all three at once.</p>
+  </section>
+
+  <section id="model" data-nav="The data model">
+    <h2>Subscriptions lived inside the customer until that stopped working</h2>
+    <p>In Stripe's early days a customer had at most one subscription, so the subscription was stored as a field on the customer. When users wanted several, the team changed that field into an array of active subscriptions. The post says the array caused trouble as features grew: any change to a subscription meant updating the whole Customer record, and queries about subscriptions had to scan through customer objects. The fix was to give subscriptions their own table.</p>
+    <div class="ba wide">
+      <div class="row"><h4>Where a subscription lives</h4>
+        <div class="cell before"><small>Before</small><svg viewBox="0 0 260 74" role="img" aria-label="Before: a Customer record that contains a subscriptions array"><rect class="n" x="0" y="4" width="200" height="66" rx="8"/><text class="ts" x="12" y="24">Customer record</text><rect class="n flow" x="12" y="34" width="176" height="26" rx="6"/><text class="ts c" x="100" y="52">subscriptions array</text></svg></div>
+        <div class="cell after"><small>After</small><svg viewBox="0 0 260 74" role="img" aria-label="After: a Customer record and a separate Subscriptions table"><rect class="n" x="0" y="4" width="110" height="66" rx="8"/><text class="ts c" x="55" y="42">Customer</text><rect class="n flow" x="140" y="4" width="120" height="66" rx="8"/><text class="ts c" x="200" y="34">Subscriptions</text><text class="ts c" x="200" y="52">table</text></svg></div>
+      </div>
+      <div class="row"><h4>What a change touches</h4>
+        <div class="cell before"><p>Updating a customer's subscriptions rewrites the entire Customer record. Subscription queries scan customer objects.</p></div>
+        <div class="cell after"><p>Subscriptions are stored on their own. The post gives this as the motive; it does not report a measured gain.</p></div>
+      </div>
+    </div>
+    <p class="aside">Both pictures are this page's drawings of the post's code sketches. Customer records stay where they are; only the subscriptions array leaves them.</p>
+  </section>
+
+  <section id="pattern" data-nav="The pattern">
+    <h2>The pattern keeps both copies valid until nothing depends on the old one</h2>
+    <p>The author calls this a common four-step dual writing pattern for large online migrations. The ordering is the whole idea: the new store is made complete first, then trusted for reads, then made the primary for writes, and only then does the old store lose its data. The author stresses keeping the two stores consistent with each other as the work proceeds, so each change can be observed. How to undo a step is not described.</p>
+    <p class="cue" data-l="Watch"><span>the arrows into the two tables. Reads move at step 2, writes flip at step 3, and the old store disappears at step 4.</span></p>
+    <figure class="fig stepper wide" id="steps"><div class="stage fig-scroll"><svg viewBox="0 0 960 490" role="img" aria-label="Four-step diagram of the migration: dual writing to the old and new store, reads moving to the new store, writes flipping to new first with archiving to old, and the old copy removed"><text class="t c" x="125" y="34">service</text><text class="ts c" x="125" y="52">who calls</text><g data-at="1"><text class="t c" x="500" y="34">job</text><text class="ts c" x="500" y="52">runs offline</text></g><text class="t c" x="800" y="34">stores</text><text class="ts c" x="800" y="52">where subscriptions live</text><rect class="n" x="40" y="85" width="170" height="250" rx="12"/><text class="t c" x="125" y="208">Subscriptions</text><text class="ts c" x="125" y="227">service</text><g data-at="1 2 3"><use href="#i-db" class="ic " x="770" y="70" width="60" height="60"/><text class="t c" x="800" y="148">Old: Customer records</text><text class="ts c" x="800" y="166">subscriptions array inside</text></g><g data-at="4"><use href="#i-db" class="ic gone" x="770" y="70" width="60" height="60"/><text class="t c" x="800" y="148">Old: Customer records</text><text class="ts c" x="800" y="166">subscriptions array removed</text></g><use href="#i-db" class="ic flow" x="770" y="290" width="60" height="60"/><text class="t c" x="800" y="368">New: Subscriptions table</text><text class="ts c" x="800" y="386">one record per subscription</text><g data-at="1"><path class="e" d="M210 91L779 91"/><text class="ts c" x="495" y="82">writes</text><path class="e" d="M780 109L209 109"/><text class="ts c" x="495" y="126">reads</text><path class="e flow" d="M210 311L779 311"/><text class="ts c" x="495" y="302">writes</text><rect class="n " x="425" y="170" width="170" height="60" rx="12" style="opacity:.55"/><rect class="n " x="420" y="175" width="170" height="60" rx="12" style="opacity:.55"/><rect class="n " x="415" y="180" width="170" height="60" rx="12"/><use href="#i-async" class="ic sk " x="425" y="189" width="16" height="16"/><text class="t c" x="506" y="211">Backfill job</text><text class="ts c" x="506" y="230">offline Scalding job</text><path class="e dot" d="M782 182V200H594"/><path class="e flow dot" d="M586 240H800V288"/></g><g data-at="2"><path class="e" d="M210 91L779 91"/><text class="ts c" x="495" y="82">writes first</text><path class="e flow" d="M210 311L779 311"/><text class="ts c" x="495" y="302">then copies</text><path class="e flow" d="M780 329L209 329"/><text class="ts c" x="495" y="346">reads</text></g><g data-at="3"><path class="e dot" d="M210 91L779 91"/><text class="ts c" x="495" y="82">archives</text><path class="e flow" d="M210 311L779 311"/><text class="ts c" x="495" y="302">writes first</text><path class="e flow" d="M780 329L209 329"/><text class="ts c" x="495" y="346">reads</text></g><g data-at="4"><path class="e flow" d="M210 311L779 311"/><text class="ts c" x="495" y="302">writes</text><path class="e flow" d="M780 329L209 329"/><text class="ts c" x="495" y="346">reads</text></g><g data-at="1"><text class="t" x="40" y="428">Step 1: every write goes to both tables, reads still use the old one</text></g><g data-at="2"><text class="t" x="40" y="428">Step 2: reads move to the new table, writes still go to the old one first</text></g><g data-at="3"><text class="t" x="40" y="428">Step 3: writes go to the new table first and are archived to the old one</text></g><g data-at="4"><text class="t" x="40" y="428">Step 4: the old copy is removed and the new table is the source of truth</text></g><path class="hair" d="M40 446H920"/><rect class="n flow" x="40" y="460" width="18" height="12" rx="3"/><text class="ts" x="66" y="470">new store</text><rect class="n gone" x="155" y="460" width="18" height="12" rx="3"/><text class="ts" x="181" y="470">removed in step 4</text><rect class="n " x="326" y="460" width="18" height="12" rx="3"/><text class="ts" x="352" y="470">existing</text></svg></div>
+    <ol class="cap"><li><strong>Dual writing: new data lands in both tables.</strong><span>The authors create the new table and start writing new subscriptions to both stores. Existing ones follow when they are updated, and a backfill covers the rest. They ramp the share of duplicated objects up slowly while watching operational metrics.</span></li><li><strong>Reads move to the new table.</strong><span>Once the stores hold the same data, reads switch to the Subscriptions table. Writes still go to the old store first and get copied across.</span></li><li><strong>Writes flip: new first, old second.</strong><span>Every code path that changes a subscription is rewritten to write the new store and archive to the old one. The post calls this the hardest part of the migration.</span></li><li><strong>The old copy goes away.</strong><span>With nothing reading the old subscriptions array, writes to it stop and the array is emptied and deleted. The new table is now the source of truth.</span></li></ol>
+    <figcaption><b>The four steps.</b> This page's drawing of the author's description of the Subscriptions migration. Which table is written first at each step follows the post's text.</figcaption></figure>
+  </section>
+
+  <section id="backfill" data-nav="Backfill">
+    <h2>The expensive part of the backfill was finding the rows, so it ran offline</h2>
+    <p>Dual writing only covers new activity, so older subscriptions have to be copied. The post splits this into three moves: copy objects lazily whenever they are updated, run a bulk backfill for everything left, and verify at the end. The author says the costliest piece of a backfill on a live database is simply finding which objects still need to move, because doing it with queries would hit production many times over.</p>
+    <p>The team avoided that by using database snapshots that Stripe makes available to its Hadoop cluster. A Scalding job (Scalding is a Scala library for writing MapReduce jobs) lists every subscription ID that needs copying. A large multi-threaded migration, run by a fleet of processes in parallel, then copies them. When it finishes, the same job runs again to confirm that no existing subscription is missing from the new table.</p>
+    <p class="missing">Fleet size, backfill duration and the ramp schedule for dual writing: not stated in the post.</p>
+  </section>
+
+  <section id="reads" data-nav="Reads">
+    <h2>Reads switched only after production itself showed the two tables agree</h2>
+    <p>Before trusting the new table, the team used GitHub's Scientist, a Ruby library that runs two code paths and compares their results. In the experiment described, a read goes to both the Subscriptions table and the Customers table, and a mismatch raises an error that alerts engineers. The author adds that an error in the experimental path does not affect the rest of the application, and that results and alerts arrive in real time.</p>
+    <p>This turns "we believe the data is consistent" into something observed on live traffic. After the comparisons stayed clean, the team started reading from the new table. The post does not say how long the experiment ran or how many mismatches, if any, it surfaced.</p>
+  </section>
+
+  <section id="writes" data-nav="Writes">
+    <h2>Writes were the hardest step, so the author cut them into the smallest safe pieces</h2>
+    <p>Stripe's subscription logic, such as updates, prorations and renewals, spans thousands of lines across several services. The author argues that you cannot just swap new records for old ones: each piece of logic needs thought, because a missed case becomes data inconsistency. The approach is to isolate code paths into the smallest units possible, change one at a time, and keep the tables consistent after every change. More Scientist experiments serve as the alarm.</p>
+    <p>To find stragglers, the post makes the old field fail loudly. After a code path is converted, calling the old accessor raises an error, so any code still using the array shows up instead of silently reading stale data. The post's snippet:</p>
+    <div class="wide"><pre class="code">class Customer
+  def subscriptions
+    Opus::Error.hard("Accessing subscriptions array on customer")
+  end
+end</pre></div>
+    <p>Once no code relies on the old field, the team stops writing to the old table. It then deletes lazily: the array is emptied each time a subscription is loaded, and a final Scalding job and migration sweep up whatever remains. The result is the data model the team wanted, with the new table as the source of truth.</p>
+  </section>
+
+  <section id="open" data-nav="What is left open">
+    <h2>The post describes the method well and leaves the operating details out</h2>
+    <p>The post is an account of one migration written to spread a pattern, and it reads as a success story. Several things a reader planning their own migration would ask are not covered. The table lists them; the right-hand column is what the post says, not our guess.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Question</th><th>What the post says</th></tr></thead><tbody>
+      <tr><td>How long did each step take?</td><td>No durations given. The three years is a hypothetical.</td></tr>
+      <tr><td>How do you roll back a step?</td><td>Not described.</td></tr>
+      <tr><td>What happened when Scientist found a mismatch?</td><td>It says mismatches raise an error. No counts or causes are reported.</td></tr>
+      <tr><td>How big was the dual-write ramp and the backfill fleet?</td><td>Not stated.</td></tr>
+      <tr><td>Do the tools matter?</td><td>The post uses Hadoop, Scalding and Scientist. It presents the four steps as the general pattern; the tools are what Stripe used.</td></tr>
+    </tbody></table></div>
+    <p class="aside note">The post is from February 2017, so check the tools it names before reusing them. The four-step ordering does not depend on them.</p>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources"><li><a href="https://stripe.com/blog/online-migrations">Online migrations at scale, Jacqueline Xu, Stripe Blog, February 2, 2017</a></li></ul>
+    <p class="aside">Read from the page's own text, not a summary. Figures and tables are this page's drawings; the post's diagrams are not reproduced.</p>
+  </section>
+</main>
+
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ape-present's lead figure shrinks from a busy scene to a simple motif</title>
+<meta name="description" content="One commit changes the guidance, the template and the spacing so the lead figure sets a mood and the body sections do the explaining.">
+<meta name="ape-type" content="pr">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Code change · ape-present · commit 38207a5 · 8 Sep 2026</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+  <header class="head">
+    <h1>ape-present's lead figure shrinks from a busy scene to a simple motif</h1>
+    <p class="dek">One commit changes the guidance, the template and the spacing so the lead figure sets a mood and the body sections do the explaining.</p>
+    <div class="facts">
+      <div class="fact"><b>4</b><span>Files changed, all under <code>ape-present</code></span></div>
+      <div class="fact"><b>+31 −68</b><span>Lines added and removed</span></div>
+      <div class="fact"><b>0</b><span>Tests or checks changed</span></div>
+    </div>
+  </header>
+
+  <section id="what" data-nav="What changes">
+    <h2>The lead figure goes from a whole architecture to one idea</h2>
+    <p class="aside"><strong>Read, not run.</strong> Everything here comes from the diff and the files at this commit. Nothing was executed.</p>
+    <p class="cue" data-l="Watch"><span>the height. The lead figure is allowed to be about half as tall.</span></p>
+    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 230" role="img" aria-label="Allowed lead figure height. Before: 260 to 320 units. After: 160 to 180 units. Drawn to scale."><text class="t" x="0" y="26">Before</text><rect class="n down" x="120" y="8" width="384" height="128" rx="6"/><path class="bnd" d="M120 112H504"/><path class="dim" d="M530 8V136M526 8H534M526 136H534"/><text class="tm" x="544" y="76">260 to 320 tall</text><text class="t" x="0" y="176">After</text><rect class="n ok" x="120" y="152" width="384" height="72" rx="6"/><path class="bnd" d="M120 216H504"/><path class="dim k" d="M530 152V224M526 152H534M526 224H534" style="stroke:var(--ok)"/><text class="tm" x="544" y="192">160 to 180 tall</text></svg></div><figcaption><b>Allowed height of the lead figure,</b> in SVG units, drawn to scale. Before: "typically 260 to 320". After: "typically 160 to 180".</figcaption></figure>
+    <div class="ba wide"><div class="row"><h4>Lead figure brief</h4><div class="cell before"><small>Before</small><svg viewBox="0 0 260 74" role="img" aria-label="Before: a lead figure with three stages and three arrows"><rect class="n " x="0" y="16" width="64" height="34" rx="7"/><text class="tm c" x="32.0" y="38.0">Ingest</text><path class="e" d="M68 33H92"/><rect class="n flow" x="96" y="16" width="64" height="34" rx="7"/><text class="tm c" x="128.0" y="38.0">Engine</text><path class="e" d="M164 33H188"/><rect class="n " x="192" y="16" width="64" height="34" rx="7"/><text class="tm c" x="224.0" y="38.0">Store</text><text class="ts" x="0" y="70">3 stages, several packets</text></svg><p>"Striking, super visual". Represents the talk's whole domain or architecture. Rich, lively motion.</p></div><div class="cell after"><small>After</small><svg viewBox="0 0 260 74" role="img" aria-label="After: a lead figure with two boxes and one arrow"><rect class="n " x="10" y="16" width="96" height="34" rx="7"/><text class="tm c" x="58.0" y="38.0">Stream</text><path class="e flow" d="M110 33H150"/><rect class="n flow" x="154" y="16" width="96" height="34" rx="7"/><text class="tm c" x="202.0" y="38.0">Log</text><text class="ts" x="0" y="70">2 elements, one packet</text></svg><p>"Simple, iconic". 2 to 3 elements. One packet or one pulse.</p></div></div><div class="row"><h4>Space under the header</h4><div class="cell before"><small>Before</small><svg viewBox="0 0 260 74" role="img" aria-label="Gap under the header:  before, 1.25rem after"><rect class="n" x="0" y="8" width="120" height="14" rx="3"/><rect class="n warn" x="0" y="22" width="120" height="20" rx="0"/><rect class="n flow" x="0" y="42" width="120" height="22" rx="3"/><text class="tm" x="130" y="36.0">1.25rem</text></svg><p>Illustration had a 1.25rem top margin; the header had none.</p></div><div class="cell after"><small>After</small><svg viewBox="0 0 260 74" role="img" aria-label="Gap under the header:  before, 1.75rem after"><rect class="n" x="0" y="8" width="120" height="14" rx="3"/><rect class="n ok" x="0" y="22" width="120" height="28" rx="0"/><rect class="n flow" x="0" y="50" width="120" height="22" rx="3"/><text class="tm" x="130" y="40.0">1.75rem</text></svg><p>Header pads 0.5rem and margins 1.25rem; the illustration has no top margin. Derived: the gap grows by 0.5rem.</p></div></div></div>
+  </section>
+
+  <section id="where" data-nav="Where it lands">
+    <h2>The same rule is restated in five places</h2>
+    <ol class="recap wide"><li data-k="ok"><b>Spine step</b>The lead concept is "a simple, iconic visual motif", not a "super visual illustration".</li><li data-k="ok"><b>Crafting rules</b>"Simplicity first": 2 to 3 elements, no whole-post diagram, subtle motion.</li><li data-k="ok"><b>Checklist</b>The item asks for a simple, iconic lead, not an overloaded one.</li><li data-k="ok"><b>Template</b>The example lead is two boxes and one arrow on a 960 by 160 canvas.</li><li data-k="ok"><b>Skeleton and CSS</b>The comment repeats the rule. Spacing under the header grows.</li></ol>
+  </section>
+
+  <section id="files" data-nav="Read in order">
+    <h2>Read the rule first, then the template</h2>
+    <ul class="files"><li><code>ape-present/SKILL.md</code><span class="chip" data-s="modified">modified</span><span class="delta"><i>+7</i> <u>-6</u></span><span class="why">The rule itself: Step 1 item 2, the Step 3 bullets and one checklist line. Start here.</span></li><li><code>ape-present/reference/svg-templates.md</code><span class="chip" data-s="modified">modified</span><span class="delta"><i>+20</i> <u>-58</u></span><span class="why">The example lead figure shrinks from a three-stage scene to two boxes and one arrow.</span></li><li><code>ape-present/reference/skeleton.html</code><span class="chip" data-s="modified">modified</span><span class="delta"><i>+2</i> <u>-2</u></span><span class="why">The comment a writer sees in the template now says "2-3 elements max".</span></li><li><code>ape-present/reference/base.css</code><span class="chip" data-s="modified">modified</span><span class="delta"><i>+2</i> <u>-2</u></span><span class="why">Header padding and margin, and the illustration loses its top margin.</span></li></ul>
+  </section>
+
+  <section id="risk" data-nav="Risks">
+    <h2>One real inconsistency, and nothing that breaks</h2>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Risk</th><th>Who is exposed</th><th>What I found</th></tr></thead><tbody><tr><td>Old wording still instructs the old style</td><td>Anyone running the skill</td><td><code>SKILL.md</code> line 62 still prints <code>&lt;super-visual description…&gt;</code> in the spine, and line 79 still says "evocative, animated visual scene". Checked at this commit. They contradict the new rule.</td></tr><tr><td>Header gap changes for every document</td><td>All pages built from this template</td><td>Derived from the CSS: +0.5rem. The commit message calls it breathing space.</td></tr><tr><td>Header gains a border</td><td>All pages</td><td>Not a risk. The old rule set <code>border-bottom: none</code>; no other <code>.doc-header</code> rule in <code>base.css</code> sets a border (checked at this commit).</td></tr></tbody></table></div>
+    <p><b>Tests.</b> None cover this rule. <code>verify.sh</code> was not changed; it checks that the illustration section exists and that no <code>.summary</code> box is present.</p>
+  </section>
+
+  <section id="verify" data-nav="Verify">
+    <h2>How to check it yourself</h2>
+    <ul class="rules">
+      <li>Build a page with the skill and open it. The lead figure should have 2 to 3 elements and one moving packet.</li>
+      <li>Check the lead <code>viewBox</code> height is between 160 and 180.</li>
+      <li>Compare the space under the header with an earlier page. It should be 0.5rem larger.</li>
+    </ul>
+  </section>
+
+  <section id="questions" data-nav="Open questions">
+    <h2>Two things to settle</h2>
+    <ul class="qs"><li><span>Should the two stale lines in <code>SKILL.md</code> be updated in this change?</span><span class="chip" data-s="open">Open</span><small>Found in review. Not raised in the commit.</small></li><li><span>Should <code>verify.sh</code> check the lead figure, for example its element count or height?</span><span class="chip" data-s="proposed">Proposed</span><small>Today it only checks the section exists and that no <code>.summary</code> box is present.</small></li></ul>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources"><li>Commit <code>38207a5</code>, "Simplify lead visual illustration in ape-present", 8 Sep 2026: its diff and the four files at that commit.</li></ul>
+  </section>
+</main>
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>
