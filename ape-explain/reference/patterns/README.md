@@ -1,6 +1,6 @@
 # Figure patterns: shared conventions
 
-Read this once before using any file in `patterns/`. The patterns are copy-paste starting points for common diagram types, in the ape-explain vocabulary (`figures.md`, `base.css`). Every snippet is a static SVG on `viewBox="0 0 960 H"` that uses only the shared classes and `var(--token)` colours. Arrowheads come from the markers in the skeleton (`#a-ink #a-fault #a-flow #a-ok`), applied by `.e`, `.e.flow`, `.e.ok`, `.e.fault`.
+Read this once before using any file in `patterns/`. The patterns are copy-paste starting points for common diagram types, in the ape-explain vocabulary (`figures.md`, `base.css`). Every snippet is a static SVG on `viewBox="0 0 960 H"` that uses only the shared classes and `var(--token)` colours; the two HTML patterns at the end of the table say so. Arrowheads come from the markers in the skeleton (`#a-ink #a-fault #a-flow #a-ok`), applied by `.e`, `.e.flow`, `.e.ok`, `.e.fault`.
 
 Replace the labels and numbers with the source's. Keep the geometry rules:
 - Boxes: `rx="10"`. Label `.t c` at box centre y minus 2, sub-label `.ts c` 20px below.
@@ -32,6 +32,8 @@ Not covered here, on purpose:
 | `timeline.md` | a timeline with dimension lines and event verticals |
 | `schema.md` | entity or schema boxes |
 | `motion.md` | making a diagram move, and when not to |
+| `wireframe.md` | a screen that is not built, as layout and content (HTML, not SVG) |
+| `event-strip.md` | the same chain of three or four events told twice: today and with the fix (HTML, not SVG) |
 
 Data stores, brokers, users and clouds are not patterns: use the system components in `../system-diagrams.md`.
 

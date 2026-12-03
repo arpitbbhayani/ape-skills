@@ -27,7 +27,7 @@ Bare topic with no source: search the web for 2 to 3 authoritative sources first
 6. **The hard part.** Live figure when a parameter changes the outcome (cache size vs hit rate, load factor vs probe length, timeout vs failure). Real computation, rules shown, result in prose, frozen snapshots.
 7. **Trade-offs.** `table.matrix` or small multiples: what you gain, what you pay, when it breaks.
 8. **Common mistakes** (optional). Wrong picture next to right picture (`.vs`, see `patterns/small-multiples.md`).
-9. **Takeaways** (optional). Up to three unordered lines (`ol.take`), only if they say something the recap strip and the body have not. Tag them `our reading` if the source states none.
+9. **Takeaways** (optional). Up to three unordered lines (`ol.take`), only if they say something the recap strip and the body have not. Say they are this page's if the source states none.
 10. **Sources.** Links, and a note on what is background or toy model rather than sourced.
 
 Merge, drop or reorder to fit. A small concept may need only: header, recap, one stepper, sources. Do not pad.
@@ -47,7 +47,7 @@ Pick one concrete input before drawing anything: one request, one key, one sente
 | State machine | Diagram; stepper replays one event per step |
 
 ## Honesty
-- Every number from a source. Numbers you compute are "derived". Toy models say so, in the caption and in the bullet (`.model`).
+- Every number from a source. Numbers you compute are "derived". Toy models say so, in the caption and in the sentence that states each rule.
 - Do not smooth over a disagreement between sources.
 
 ## Also use

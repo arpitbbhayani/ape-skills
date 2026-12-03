@@ -73,7 +73,12 @@ def _contents(m):
         h = re.search(r"<h2[^>]*>(.*?)</h2>", body, flags=re.S)
         if h and sid not in ("sources", "lead"): items.append('<li><a href="#%s">%s</a></li>' % (sid, _plain(h.group(1))))
     if len(items) < 4: return ""                       # a short page needs no map
-    return '<nav class="contents" aria-label="On this page"><ol>%s</ol></nav>' % "".join(items)
+    ol = "<ol>%s</ol>" % "".join(items)
+    # A page that asks for a decision keeps its summary on the first screen: the map is one line that opens.
+    t = re.search(r'<meta name="ape-type" content="([^"]*)"', html)
+    if t and t.group(1) in ("design", "sysdesign"):
+        ol = "<details><summary>On this page</summary>%s</details>" % ol   # no count: a number here would need a ledger row
+    return '<nav class="contents" aria-label="On this page">%s</nav>' % ol
 html = re.sub(r'<nav class="contents"[^>]*>\s*</nav>', _contents, html)
 
 html = html.replace("{{BASE_CSS}}", font_css() + (ref / "base.css").read_text())

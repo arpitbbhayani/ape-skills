@@ -1,9 +1,13 @@
 /* ape-explain design system. Tokens first; one meaning per colour. */
 :root{
-  /* Cool paper, deep ink, one ultramarine accent. Red means "this broke"; it is never decoration. */
-  --paper:#f5f6fa; --surface:#ffffff; --sunk:#eceef5;
-  --ink:#10131f; --ink-2:#434a60; --muted:#677089;
-  --line:#dde0ea; --line-2:#c1c6d6;
+  /* Paper with a slight warm tinge in light and graphite in dark, neutral ink, one ultramarine accent. Red means "this broke"; it is never decoration. */
+  --paper:#f7f6f2; --surface:#ffffff; --sunk:#eeede8;
+  --ink:#131316; --ink-2:#45454d; --muted:#6c6b70;
+  --line:#e2e0da; --line-2:#c8c6bf;
+  /* Atmosphere: two washes behind the header, the foot of a card's surface, and one shadow. Used only by the rules at the end of this file. */
+  --wash-a:#dde5ff; --wash-b:#fbe6cf; --lift:#fbfaf7; --geo-a:#55555c; --geo-b:#a9a8a3; --geo-o:.5;
+  --hl:#ffe17a;   /* highlight: selected text and marked code lines, a marker yellow that no state colour uses */
+  --shadow:0 1px 2px rgb(30 28 20/.05),0 14px 30px -20px rgb(30 28 20/.28);
   --fault:#d23a2f; --fault-soft:#fde6e3;   /* what broke, root cause, blocked, rejected */
   --ok:#14825a;    --ok-soft:#dcf3ea;      /* healthy, fixed, chosen, allowed */
   --flow:#2f55e0;  --flow-soft:#e4eafd;    /* accent: normal traffic, the thing explained, current step */
@@ -12,37 +16,43 @@
   --serif:"Newsreader","Iowan Old Style","Palatino Linotype",Palatino,Charter,Georgia,serif;
   --sans:"Instrument Sans","Avenir Next","Segoe UI","Helvetica Neue",Arial,sans-serif;
   --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace;
-  --measure:41rem; --wide:70rem;
+  --measure:46rem; --wide:78rem;
   /* spacing scale: every gap on the page is one of these */
   --s1:.5rem; --s2:.875rem; --s3:1.375rem; --s4:2.25rem; --s5:3.75rem; --s6:clamp(4.5rem,9vw,7.5rem);
   --ease:cubic-bezier(.2,.8,.2,1);
 }
-/* Dark follows the OS, an explicit data-theme, or the Slashdocs reader (data-slashdocs-theme). */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-slashdocs-theme="light"]){
+/* Dark is neutral graphite: no blue in the surfaces, lines or text, so the accent is the only blue on the page.
+   The theme is the reader's explicit choice (data-theme, set by the selector in the top bar) if there is one,
+   else the Slashdocs reader's (data-slashdocs-theme), else the OS. */
+@media (prefers-color-scheme:dark){:root:not([data-theme]):not([data-slashdocs-theme]){
   color-scheme:dark;
-  --paper:#0b0e17; --surface:#121726; --sunk:#192033;
-  --ink:#e9ecf6; --ink-2:#b4bbd0; --muted:#8890aa;
-  --line:#232a3d; --line-2:#394260;
+  --paper:#111113; --surface:#18181b; --sunk:#222226;
+  --ink:#ededef; --ink-2:#b9b9c0; --muted:#8c8c95;
+  --line:#2a2a2f; --line-2:#414148;
+  --wash-a:#1d2126; --wash-b:#2b2218; --lift:#151517; --geo-a:#9a9aa6; --geo-b:#3a3a42; --geo-o:.42; --hl:#6e5a12;
+  --shadow:inset 0 1px 0 rgb(255 255 255/.04),0 18px 34px -22px rgb(0 0 0/.85);
   --fault:#ff8074; --fault-soft:#341c1f;
-  --ok:#62d6a4;    --ok-soft:#10291f;
-  --flow:#86a6ff;  --flow-soft:#16213f;
+  --ok:#62d6a4;    --ok-soft:#13281f;
+  --flow:#7db4f0;  --flow-soft:#1a2836;
   --warn:#f3bb62;  --warn-soft:#30240f;
 }}
-:root[data-theme="dark"],:root[data-slashdocs-theme="dark"]{
+:root[data-theme="dark"],:root[data-slashdocs-theme="dark"]:not([data-theme="light"]){
   color-scheme:dark;
-  --paper:#0b0e17; --surface:#121726; --sunk:#192033;
-  --ink:#e9ecf6; --ink-2:#b4bbd0; --muted:#8890aa;
-  --line:#232a3d; --line-2:#394260;
+  --paper:#111113; --surface:#18181b; --sunk:#222226;
+  --ink:#ededef; --ink-2:#b9b9c0; --muted:#8c8c95;
+  --line:#2a2a2f; --line-2:#414148;
+  --wash-a:#1d2126; --wash-b:#2b2218; --lift:#151517; --geo-a:#9a9aa6; --geo-b:#3a3a42; --geo-o:.42; --hl:#6e5a12;
+  --shadow:inset 0 1px 0 rgb(255 255 255/.04),0 18px 34px -22px rgb(0 0 0/.85);
   --fault:#ff8074; --fault-soft:#341c1f;
-  --ok:#62d6a4;    --ok-soft:#10291f;
-  --flow:#86a6ff;  --flow-soft:#16213f;
+  --ok:#62d6a4;    --ok-soft:#13281f;
+  --flow:#7db4f0;  --flow-soft:#1a2836;
   --warn:#f3bb62;  --warn-soft:#30240f;
 }
-:root[data-slashdocs-theme] [data-theme-toggle]{display:none}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+/* The paper colour is on html as well as body, so it fills the whole frame when a host (Slashdocs, an artifact) resizes or shifts the body. */
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;background:var(--paper)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}svg .pulse{animation:none}*{transition-duration:.01ms!important}}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.7 var(--sans);
+body{margin:0;min-height:100vh;background:var(--paper);color:var(--ink);font:450 1.125rem/1.68 var(--sans);
   font-feature-settings:"kern","liga";font-optical-sizing:auto;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 :where(p,ul,ol,dl,dd,figure,h1,h2,h3,h4,pre,table){margin:0}
 :where(p,li,dd,figcaption){text-wrap:pretty}
@@ -61,10 +71,16 @@ main.doc>section>.wide,main.doc>section>figure,main.doc>section>.legend{max-widt
   padding:1.5rem 0 0;font:600 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .topbar button{all:unset;cursor:pointer;padding:.45rem .7rem;border:1px solid var(--line-2);border-radius:99px;color:var(--ink-2)}
 .topbar button:hover{border-color:var(--ink)}
+/* Theme selector: runtime.js swaps the [data-theme-toggle] button for three choices. */
+.themesel{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line-2);border-radius:99px;background:var(--surface)}
+.topbar .themesel button{border:0;padding:.32rem .7rem;color:var(--muted)}
+.topbar .themesel button:hover{color:var(--ink)}
+.topbar .themesel button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.topbar .themesel button:focus-visible{outline:2px solid var(--flow);outline-offset:1px}
 header.head{padding:var(--s5) 0 var(--s3)}
 
-h1{font:500 clamp(2.5rem,5.8vw,4.5rem)/1.02 var(--serif);letter-spacing:-.03em;margin:0 0 var(--s3);max-width:17ch;text-wrap:balance}
-.dek{font:400 clamp(1.25rem,2.3vw,1.6rem)/1.4 var(--serif);letter-spacing:-.005em;color:var(--ink-2);margin:0;max-width:36ch;text-wrap:pretty}
+h1{font:500 clamp(2.5rem,5.8vw,4.5rem)/1.02 var(--serif);letter-spacing:-.03em;margin:0 0 var(--s3);max-width:24ch;text-wrap:balance}
+.dek{font:400 clamp(1.25rem,2.3vw,1.6rem)/1.4 var(--serif);letter-spacing:-.005em;color:var(--ink-2);margin:0;max-width:52ch;text-wrap:pretty}
 h2{font:500 clamp(1.75rem,3.4vw,2.4rem)/1.13 var(--serif);letter-spacing:-.02em;text-wrap:balance}
 
 h3{font:600 1.08rem/1.3 var(--sans);letter-spacing:-.005em;color:var(--ink)}
@@ -231,8 +247,8 @@ main.doc>section>.missing+.missing{margin-top:var(--s2)}
 
 /* ---------- side nav (only 4+ sections, wide screens) ---------- */
 .rail-nav{display:none}
-/* The nav sits in the gutter left of the content column. It needs wide + nav + gaps, so it appears only at 100rem (1600px) and up. */
-@media (min-width:100rem){
+/* The nav sits in the gutter left of the content column. It needs wide + nav + gaps, so it appears only at 106rem (1696px) and up. */
+@media (min-width:106rem){
   .rail-nav{display:block;position:fixed;left:calc((100vw - var(--wide))/2 - 12.5rem);top:7.5rem;width:10rem;font:600 .84rem/1.35 var(--sans)}
   .rail-nav a{display:block;padding:.45rem 0 .45rem .8rem;border-left:2px solid var(--line);color:var(--muted);text-decoration:none}
   .rail-nav a.on{border-left-color:var(--flow);color:var(--ink)}
@@ -273,7 +289,6 @@ main.doc>section>.missing+.missing{margin-top:var(--s2)}
 .cue>span{flex:1;min-width:0}
 .cue{display:flex;gap:.8rem;align-items:baseline;font-size:.97rem;line-height:1.55;color:var(--ink-2)}
 .cue::before{content:attr(data-l) ":";flex:none;font-weight:600;color:var(--flow)}
-.model{font:600 .74rem/1 var(--sans);color:var(--warn);border:1px solid var(--warn);border-radius:99px;padding:.2rem .5rem;margin-left:.45rem;vertical-align:.08em;white-space:nowrap}
 dl.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:var(--s3) var(--s4);margin:0}
 .terms dt{font:700 .76rem/1.2 var(--mono);color:var(--ink);margin-bottom:.35rem}
 .terms dd{margin:0;font-size:.94rem;line-height:1.55;color:var(--ink-2)}
@@ -300,7 +315,6 @@ dl.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));g
 .chip[data-s=accepted],.chip[data-s=done]{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
 .chip[data-s=rejected]{border-color:var(--fault);color:var(--fault);text-decoration:line-through}
 .chip[data-s=deprecated]{border-color:var(--muted);color:var(--muted)}
-.tbd{font:600 .78rem/1 var(--mono);color:var(--warn);border:1px dashed var(--warn);border-radius:6px;padding:.18rem .42rem;white-space:nowrap}
 .tldr{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--s3) var(--s4);border-top:2px solid var(--ink);padding-top:var(--s3)}
 .tldr b{display:block;font:600 1rem/1.2 var(--sans);color:var(--ink);margin-bottom:.55rem}
 .tldr p{font:400 1.18rem/1.45 var(--serif);letter-spacing:-.005em}
@@ -325,6 +339,13 @@ dl.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));g
 .tbl th{font:600 .88rem/1.25 var(--sans);color:var(--muted);text-align:left;padding:.85rem 1.2rem .85rem 0;border-bottom:1.5px solid var(--ink);vertical-align:bottom}
 .tbl td{padding:1.05rem 1.2rem 1.05rem 0;border-bottom:1px solid var(--line);vertical-align:top}
 .tbl td:first-child{font-weight:600;color:var(--ink)}
+/* A cell left blank is an open slot, not a rendering fault: a faint hatch says so without a word. */
+.tbl td:empty,.docmeta dd:empty{background:repeating-linear-gradient(135deg,transparent 0 7px,var(--line) 7px 8px)}
+.docmeta dd:empty{min-height:1.3rem;max-width:6rem;border-radius:4px}
+.matrix td.pick:empty{background:repeating-linear-gradient(135deg,var(--sunk) 0 7px,var(--line-2) 7px 8px)}
+/* Reference tables (limits, risks, test suites) sit back so the tables that argue stand out. */
+.tbl.compact{font-size:.9rem}
+.tbl.compact td{padding-block:.6rem}.tbl.compact th{padding-block:.55rem}
 .matrix th.pick,.matrix td.pick{background:var(--sunk);padding-left:.8rem}
 .matrix th.pick{color:var(--ink)}
 .matrix td[data-v]::before{display:inline-block;margin-right:.45rem;font-size:.95rem;line-height:1}
@@ -428,13 +449,18 @@ nav.contents li{padding-left:1.5rem;position:relative;font-size:.97rem;line-heig
 nav.contents li::before{content:"";position:absolute;left:0;top:.7em;width:.7rem;height:2px;background:var(--line-2)}
 nav.contents a{color:var(--ink-2);text-decoration:none}
 nav.contents a:hover{color:var(--ink);text-decoration:underline}
-@media (min-width:100rem){nav.contents{display:none}}
+nav.contents details>summary{cursor:pointer;width:fit-content;font:600 .88rem/1.3 var(--sans);color:var(--ink-2)}
+nav.contents details>summary:hover{color:var(--ink)}
+nav.contents details[open]>summary{margin-bottom:var(--s2)}
+nav.contents:has(details){margin-top:var(--s3);padding-top:var(--s2)}
+header.head:has(nav.contents details)+section{padding-top:var(--s4)}   /* the summary of a decision doc starts on the first screen */
+@media (min-width:106rem){nav.contents{display:none}}
 @media print{nav.contents{display:block}}
 
 /* ---------- annotated code: marks in the code, numbered notes beside it ---------- */
 .codewalk{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--s3) var(--s4);align-items:start}
 .codewalk pre.code{counter-reset:m}
-.codewalk pre.code mark{counter-increment:m;background:var(--flow-soft);color:inherit;border-radius:4px;padding:.12em .3em}
+.codewalk pre.code mark{counter-increment:m;background:var(--hl);color:inherit;border-radius:4px;padding:.12em .3em}
 .codewalk pre.code mark::after{content:counter(m);display:inline-block;margin-left:.5rem;width:1.3rem;height:1.3rem;border-radius:50%;border:1.5px solid var(--flow);color:var(--flow);font:600 .7rem/1.15rem var(--mono);text-align:center;vertical-align:.08em}
 .codewalk ol.notes{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2);counter-reset:n}
 .codewalk ol.notes li{counter-increment:n;padding-left:2.1rem;position:relative;font-size:.95rem;line-height:1.55;color:var(--ink-2)}
@@ -461,3 +487,95 @@ pre.code.diff .add{background:var(--ok-soft);color:var(--ok)}
 .multiples .mini svg{width:100%;height:auto;display:block;margin-bottom:.6rem}
 .multiples .mini b{display:block;font:600 .95rem/1.3 var(--sans);color:var(--ink)}
 .multiples .mini span{display:block;margin-top:.25rem;font-size:.88rem;line-height:1.45;color:var(--muted)}
+
+/* ---------- Slashdocs heading link ----------
+   Slashdocs adds a copy-link button (.slashdocs-heading-link, drawn as "#") to every heading. It hangs the button in the
+   left gutter only when the gutter is 1.2 times the heading's own font size; otherwise it appends the button to the
+   heading's end, where it wraps to a line of its own. Pin it to the gutter beside the first line at one fixed size,
+   so it sits in the same place at every width. The page gutter is never under 1.25rem. */
+:is(h1,h2,h3,h4){position:relative}
+:is(h1,h2,h3,h4)>button.slashdocs-heading-link.slashdocs-heading-link{position:absolute!important;left:-1.25rem;top:0;width:1.25rem!important;height:1.2em;height:1lh;
+  margin:0!important;translate:none!important;display:flex;align-items:center;justify-content:center}
+:is(h1,h2,h3,h4)>button.slashdocs-heading-link::before{font:600 .95rem/1 var(--mono)}
+
+/* ---------- wireframe: a screen that is not built, drawn as layout and content only ---------- */
+.wf{border:1.5px solid var(--line-2);border-radius:12px;background:var(--paper);font:400 .86rem/1.45 var(--sans);color:var(--ink);overflow:hidden}
+.wf-bar{display:flex;flex-wrap:wrap;gap:.6rem;padding:.55rem .9rem;border-bottom:1px solid var(--line);background:var(--sunk);color:var(--ink-2);font-weight:600}
+.wf-bar span+span{margin-left:auto;font-weight:400;color:var(--muted)}
+.wf-body{padding:1rem;display:grid;gap:.9rem}
+.wf-h{font:600 1.02rem/1.3 var(--sans)}
+.wf-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.wf-card{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.8rem .9rem;display:grid;gap:.6rem}
+.wf-in{border:1px solid var(--line-2);border-radius:7px;padding:.28rem .6rem;background:var(--surface);font:400 .8rem/1.4 var(--mono)}
+.wf-btn{border:1.5px solid var(--ink-2);border-radius:7px;padding:.28rem .7rem;font-weight:600}
+.wf-btn.p{background:var(--flow);border-color:var(--flow);color:var(--paper)}
+.wf-lbl{color:var(--muted);font-size:.78rem;min-width:5.2rem}
+.wf-note{color:var(--muted);font-size:.8rem}
+.wf-grp{border-left:3px solid var(--line-2);padding-left:.75rem;display:grid;gap:.5rem}
+.wf-yes{color:var(--ok);font-weight:600} .wf-no{color:var(--fault);font-weight:600}
+.wf-push{margin-left:auto}
+
+/* ---------- event strip: the same chain of events told twice, as it is today and with the fix ---------- */
+.dq{display:grid;gap:.7rem}
+.dq-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:.5rem}
+.dq-tag{flex:0 0 6.5rem;align-self:center;font:600 .8rem/1.3 var(--sans);color:var(--muted)}
+.dq-b{flex:1 1 11rem;border:1.5px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);padding:.6rem .75rem;font:400 .88rem/1.4 var(--sans)}
+.dq-b.bad{border-color:var(--fault);border-style:dashed;background:var(--fault-soft)}
+.dq-b.good{border-color:var(--ok);background:var(--ok-soft)}
+.dq-a{align-self:center;color:var(--muted);font-weight:600}
+@media (max-width:640px){.dq-tag{flex-basis:100%}.dq-a{display:none}}
+
+/* ---------- atmosphere ----------
+   The only gradients and shadows on a page, all defined here so every page gets the same ones and no page adds its own.
+   They sit behind and around the content and never carry meaning: a wash behind the header, a hairline at the top,
+   a fading rule between sections, cards lifted off the paper, a tint on the decision. Figures stay flat inside. */
+html{background:
+  radial-gradient(min(72rem,130vw) 34rem at 10% -9rem,var(--wash-a),transparent 72%),
+  radial-gradient(min(58rem,110vw) 30rem at 94% -7rem,var(--wash-b),transparent 72%),
+  var(--paper);background-repeat:no-repeat}
+body{background:transparent}
+/* Geometry: one field of heavy grey shapes (slabs, hexagons, rings, a dot grid) behind the right of the header and one, flipped, at the right of the foot.
+   The shapes are a mask; the grey is a gradient between --geo-a and --geo-b, so each theme colours them. They are absolute, not fixed,
+   sit under the content (z-index -1), stay in the gutter right of the text column, fade toward it, and are hidden where there is no gutter. */
+html{position:relative}
+html::before,html::after{content:"";position:absolute;z-index:-1;pointer-events:none;right:0;width:min(36vw,46rem);aspect-ratio:900/620;
+  background:linear-gradient(200deg,var(--geo-a),var(--geo-b) 78%);opacity:var(--geo-o);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 620'%3E%3Cdefs%3E%3CradialGradient id='f' cx='78%25' cy='22%25' r='72%25'%3E%3Cstop offset='0' stop-color='white'/%3E%3Cstop offset='.55' stop-color='white' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Crect width='900' height='620' fill='url(%23f)'/%3E%3C/mask%3E%3Cpattern id='d' width='18' height='18' patternUnits='userSpaceOnUse'%3E%3Ccircle cx='2' cy='2' r='1.6' fill='black'/%3E%3C/pattern%3E%3C/defs%3E%3Cg mask='url(%23m)' fill='none' stroke='black'%3E%3Cpath d='M470 -20 L640 -20 L400 400 L230 400Z' fill='black' fill-opacity='.20' stroke='none'/%3E%3Cpath d='M680 -20 L770 -20 L560 350 L470 350Z' fill='black' fill-opacity='.34' stroke='none'/%3E%3Cpath d='M830 -20 L900 -20 L900 60 L720 380 L610 380Z' fill='black' fill-opacity='.14' stroke='none'/%3E%3Cpath d='M700 150 L790 202 L790 306 L700 358 L610 306 L610 202Z' fill='black' fill-opacity='.30' stroke-width='2'/%3E%3Cpath d='M700 96 L837 175 L837 333 L700 412 L563 333 L563 175Z' stroke-width='1.5' stroke-opacity='.8'/%3E%3Cpath d='M700 30 L894 142 L894 366 L700 478 L506 366 L506 142Z' stroke-width='1' stroke-opacity='.5' stroke-dasharray='3 9'/%3E%3Ccircle cx='470' cy='120' r='74' stroke-width='14' stroke-opacity='.26'/%3E%3Ccircle cx='470' cy='120' r='108' stroke-width='1.2' stroke-opacity='.7'/%3E%3Ccircle cx='470' cy='120' r='22' fill='black' fill-opacity='.45' stroke='none'/%3E%3Cpath d='M330 250 L430 424 L230 424Z' stroke-width='1.5' stroke-opacity='.6'/%3E%3Crect x='800' y='400' width='84' height='84' transform='rotate(45 842 442)' fill='black' fill-opacity='.24' stroke-width='1.5'/%3E%3Crect x='236' y='40' width='200' height='130' fill='url(%23d)' fill-opacity='.7' stroke='none'/%3E%3Crect x='560' y='430' width='220' height='110' fill='url(%23d)' fill-opacity='.5' stroke='none'/%3E%3Cpath d='M120 210 H420 M470 228 V330 H610 M790 254 H900 M700 412 V560' stroke-width='1' stroke-opacity='.65'/%3E%3Cpath d='M120 204 v12 M150 204 v12 M180 204 v12 M210 204 v12 M700 548 h14 M700 524 h14 M700 500 h14' stroke-width='2' stroke-opacity='.7'/%3E%3Ccircle cx='610' cy='330' r='5' fill='black' stroke='none'/%3E%3Ccircle cx='420' cy='210' r='5' fill='black' stroke='none'/%3E%3Ccircle cx='700' cy='560' r='5' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") right top/100% auto no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 620'%3E%3Cdefs%3E%3CradialGradient id='f' cx='78%25' cy='22%25' r='72%25'%3E%3Cstop offset='0' stop-color='white'/%3E%3Cstop offset='.55' stop-color='white' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cmask id='m'%3E%3Crect width='900' height='620' fill='url(%23f)'/%3E%3C/mask%3E%3Cpattern id='d' width='18' height='18' patternUnits='userSpaceOnUse'%3E%3Ccircle cx='2' cy='2' r='1.6' fill='black'/%3E%3C/pattern%3E%3C/defs%3E%3Cg mask='url(%23m)' fill='none' stroke='black'%3E%3Cpath d='M470 -20 L640 -20 L400 400 L230 400Z' fill='black' fill-opacity='.20' stroke='none'/%3E%3Cpath d='M680 -20 L770 -20 L560 350 L470 350Z' fill='black' fill-opacity='.34' stroke='none'/%3E%3Cpath d='M830 -20 L900 -20 L900 60 L720 380 L610 380Z' fill='black' fill-opacity='.14' stroke='none'/%3E%3Cpath d='M700 150 L790 202 L790 306 L700 358 L610 306 L610 202Z' fill='black' fill-opacity='.30' stroke-width='2'/%3E%3Cpath d='M700 96 L837 175 L837 333 L700 412 L563 333 L563 175Z' stroke-width='1.5' stroke-opacity='.8'/%3E%3Cpath d='M700 30 L894 142 L894 366 L700 478 L506 366 L506 142Z' stroke-width='1' stroke-opacity='.5' stroke-dasharray='3 9'/%3E%3Ccircle cx='470' cy='120' r='74' stroke-width='14' stroke-opacity='.26'/%3E%3Ccircle cx='470' cy='120' r='108' stroke-width='1.2' stroke-opacity='.7'/%3E%3Ccircle cx='470' cy='120' r='22' fill='black' fill-opacity='.45' stroke='none'/%3E%3Cpath d='M330 250 L430 424 L230 424Z' stroke-width='1.5' stroke-opacity='.6'/%3E%3Crect x='800' y='400' width='84' height='84' transform='rotate(45 842 442)' fill='black' fill-opacity='.24' stroke-width='1.5'/%3E%3Crect x='236' y='40' width='200' height='130' fill='url(%23d)' fill-opacity='.7' stroke='none'/%3E%3Crect x='560' y='430' width='220' height='110' fill='url(%23d)' fill-opacity='.5' stroke='none'/%3E%3Cpath d='M120 210 H420 M470 228 V330 H610 M790 254 H900 M700 412 V560' stroke-width='1' stroke-opacity='.65'/%3E%3Cpath d='M120 204 v12 M150 204 v12 M180 204 v12 M210 204 v12 M700 548 h14 M700 524 h14 M700 500 h14' stroke-width='2' stroke-opacity='.7'/%3E%3Ccircle cx='610' cy='330' r='5' fill='black' stroke='none'/%3E%3Ccircle cx='420' cy='210' r='5' fill='black' stroke='none'/%3E%3Ccircle cx='700' cy='560' r='5' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") right top/100% auto no-repeat}
+html::before{top:0}
+html::after{bottom:0;scale:1 -1;opacity:calc(var(--geo-o)*.6)}
+@media (max-width:72rem){html::before,html::after{display:none}}   /* no gutter: the shapes would sit behind the text */
+body::before{content:"";display:block;height:3px;background:linear-gradient(90deg,var(--flow),var(--wash-b) 70%,transparent)}
+::selection{background:var(--hl);color:var(--ink)}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:.05em .2em}
+main.doc>section+section{position:relative}
+main.doc>section+section::before{content:"";position:absolute;left:0;top:calc(var(--s6)/2);width:min(100%,var(--measure));height:1px;
+  background:linear-gradient(90deg,var(--line-2),transparent)}
+figure.fig,.concept,.snap{background:linear-gradient(180deg,var(--surface) 55%,var(--lift));box-shadow:var(--shadow)}
+.decision{background:linear-gradient(135deg,var(--ok-soft),var(--surface) 46%);box-shadow:var(--shadow)}
+.tldr{border-image:linear-gradient(90deg,var(--ink),var(--line) 85%) 1}
+.fact b:not(.f):not(.w){width:fit-content;background:linear-gradient(115deg,var(--ink) 35%,var(--flow) 130%);-webkit-background-clip:text;background-clip:text;color:transparent}
+pre.code{box-shadow:inset 0 0 0 1px var(--line)}
+@media print{html{background:var(--paper)}html::before,html::after{display:none}body::before,main.doc>section+section::before{display:none}
+  figure.fig,.concept,.snap,.decision{box-shadow:none}.fact b:not(.f):not(.w){background:none;color:var(--ink)}}
+
+/* ---------- margin note: one short remark in the empty gutter beside the paragraph it follows ---------- */
+main.doc>section{position:relative}
+.mnote{font:400 .84rem/1.45 var(--sans);color:var(--muted);border-left:2px solid var(--line-2);padding-left:.75rem}
+.mnote b{display:block;font-weight:600;color:var(--ink-2)}
+@media (min-width:74rem){
+  main.doc>section>.mnote{position:absolute;left:calc(var(--measure) + 3rem);width:min(17rem,100% - var(--measure) - 3rem);margin-top:0;translate:0 -100%}
+}
+@media print{main.doc>section>.mnote{position:static;translate:none}}
+
+/* ---------- links that explain: a term linked to its glossary entry, and the card runtime.js shows on hover or focus ---------- */
+main.doc a[href^="#"]:not(.term){text-decoration-color:var(--flow)}
+a.term{text-decoration:underline dotted var(--muted);text-underline-offset:4px;cursor:help}
+a.term:hover,a.term:focus-visible{text-decoration-color:var(--ink);background:var(--hl);border-radius:3px}
+.terms dt[id]{scroll-margin-top:var(--s4)}
+.terms div:has(dt:target){outline:2px solid var(--hl);outline-offset:.5rem;border-radius:6px}
+.popcard{position:absolute;z-index:5;max-width:min(23rem,100vw - 24px);padding:.8rem .95rem;background:var(--surface);color:var(--ink-2);
+  border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow);font:400 .88rem/1.5 var(--sans);pointer-events:none}
+.popcard b{display:block;color:var(--ink);font-weight:600;margin-bottom:.2rem}
+.popcard[hidden]{display:none}
+@media print{.popcard{display:none}a.term{text-decoration:none}}
+

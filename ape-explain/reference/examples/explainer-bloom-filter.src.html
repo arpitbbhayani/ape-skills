@@ -75,7 +75,7 @@
     <div><pre class="code"><span class="c"># b = bits per key (m / n),  k = number of hash functions</span>
 <b>fill</b>                = 1 - e^(-k / b)
 <b>false positive rate</b> = fill^k = (1 - e^(-k / b))^k</pre></div>
-    <p>This is the formula on Wikipedia, written with bits per key in place of m and n. <span class="model">approximation</span> Only the ratio appears. The number of keys does not, so by this formula a filter for a thousand keys and a filter for a billion keys have the same rate at the same bits per key. Wikipedia states the same point: fewer than 10 bits per element are required for a 1% false positive probability, independent of the size or number of elements in the set.</p>
+    <p>This is the formula on Wikipedia, written with bits per key in place of m and n. It is an approximation. Only the ratio appears. The number of keys does not, so by this formula a filter for a thousand keys and a filter for a billion keys have the same rate at the same bits per key. Wikipedia states the same point: fewer than 10 bits per element are required for a 1% false positive probability, independent of the size or number of elements in the set.</p>
     <p>Worked once: at 10 bits per key and 7 hash functions, the fill is 1 - e^(-0.7), which is 50.3%. A lookup for an absent key must hit a 1 seven times in a row: 0.503 multiplied by itself 7 times is 0.82%.</p>
   </section>
 
@@ -85,7 +85,7 @@
     <div><ul class="rules">
       <li><strong>The best k:</strong> Wikipedia gives the minimum at k = bits per key × ln 2, about 0.69 hash functions for each bit per key. At that point about half the bits are set, which Wikipedia describes as the array carrying the most information for its size.</li>
       <li><strong>k must be a whole number,</strong> so the best whole k is a neighbour of that value. For 10 bits per key, 0.69 × 10 rounds to 7. A real filter need not use it: the RocksDB wiki's worked example uses 6 at 10 bits per key, where the formula gives 0.84% instead of 0.82%.</li>
-      <li><strong>Hash functions here are ideal:</strong> every position is equally likely and the k positions are independent. <span class="model">model rule</span></li>
+      <li><strong>Hash functions here are ideal:</strong> every position is equally likely and the k positions are independent. This is a rule of the model.</li>
     </ul></div>
     <p class="cue" data-l="Try"><span>hold bits per key at 10 and drag hash functions from 1 to 16. The rate falls, bottoms out at 7, then climbs. Then move bits per key and watch the whole curve shift.</span></p>
     <figure class="fig wide" id="fig-live"><div class="live" id="bloom-live">
@@ -114,7 +114,7 @@
 
   <section id="bits" data-nav="Bits per key">
     <h2>Each extra bit per key cuts the rate by the same factor</h2>
-    <p>Once k tracks bits per key, only one knob is left. At the best k the fill is one half, so the rate is one half raised to k, and k is 0.69 × bits per key. Each extra bit per key therefore multiplies the rate by about 0.62, a 38% cut. <span class="model">derived</span> Each tenfold drop costs about 4.8 more bits per key, a figure Wikipedia also gives. The factor is exact only if k could be a fraction. With whole k, as in the table below, it wobbles around that value. The cost is linear in memory and the gain is a constant ratio, which means the absolute gain shrinks: going from 4 to 6 bits removes about 9 lookups in 100 from the false positives, going from 16 to 20 removes fewer than 1 in 1,000.</p>
+    <p>Once k tracks bits per key, only one knob is left. At the best k the fill is one half, so the rate is one half raised to k, and k is 0.69 × bits per key. Each extra bit per key therefore multiplies the rate by about 0.62, a 38% cut (derived here). Each tenfold drop costs about 4.8 more bits per key, a figure Wikipedia also gives. The factor is exact only if k could be a fraction. With whole k, as in the table below, it wobbles around that value. The cost is linear in memory and the gain is a constant ratio, which means the absolute gain shrinks: going from 4 to 6 bits removes about 9 lookups in 100 from the false positives, going from 16 to 20 removes fewer than 1 in 1,000.</p>
     <div class="tblwrap wide">
       <table class="tbl">
         <thead><tr><th>Bits per key</th><th>Best whole k</th><th>False positive rate (formula)</th><th>Roughly</th></tr></thead>

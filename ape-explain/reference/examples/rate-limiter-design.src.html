@@ -27,10 +27,10 @@
     <p class="dek">Cap each API key at a fair rate so one noisy client cannot starve the rest. A token bucket per key, held in Redis, checked at the gateway.</p>
     <dl class="docmeta">
       <div><dt>Status</dt><dd><span class="chip" data-s="draft">Draft</span></dd></div>
-      <div><dt>Authors</dt><dd><span class="tbd">TBD</span></dd></div>
-      <div><dt>Reviewers</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Authors</dt><dd></dd></div>
+      <div><dt>Reviewers</dt><dd></dd></div>
       <div><dt>Last updated</dt><dd>2026-12-01</dd></div>
-      <div><dt>Decision needed by</dt><dd><span class="tbd">TBD</span></dd></div>
+      <div><dt>Decision needed by</dt><dd></dd></div>
     </dl>
     <div class="facts">
       <div class="fact"><b>10 / s</b><span>Proposed default sustained rate per key</span></div>
@@ -40,9 +40,9 @@
   </header>
 
   <section id="tldr" data-nav="Summary">
-    <p class="aside note"><strong>This is a sample.</strong> It shows what ape-explain produces for a design doc. The product, numbers and gaps are illustrative. <span class="tbd">TBD</span> marks what a real author must fill in.</p>
+    <p class="aside note"><strong>This is a sample.</strong> It shows what ape-explain produces for a design doc. The product, numbers and gaps are illustrative. A blank marks what a real author must fill in.</p>
     <div class="tldr wide">
-      <div><b>Problem</b><p>One client's burst can slow everyone. There is no per-key limit today. <span class="model">assumption</span></p></div>
+      <div><b>Problem</b><p>One client's burst can slow everyone. This page assumes there is no per-key limit today.</p></div>
       <div><b>Proposal</b><p>A token bucket per API key in Redis, checked at the gateway. Over-limit requests get 429 with Retry-After.</p></div>
       <div><b>Ask</b><p>Approve the algorithm and the shadow-mode rollout. Per-plan limits can follow.</p></div>
     </div>
@@ -57,11 +57,11 @@
   <section id="context" data-nav="Context">
     <h2>Without a per-key limit, one noisy client takes the capacity</h2>
     <ul class="rules">
-      <li><strong>Today:</strong> any key can send as fast as it likes. <span class="model">assumption</span></li>
+      <li><strong>Today, assumed:</strong> any key can send as fast as it likes.</li>
       <li><strong>Effect:</strong> a burst from one key slows requests for all keys.</li>
-      <li><strong>Evidence needed:</strong> real traffic shares per key. <span class="tbd">TBD: measure</span></li>
+      <li><strong>Evidence needed:</strong> real traffic shares per key.</li>
     </ul>
-    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 230" role="img" aria-label="Shared capacity split between one noisy client and everyone else, before and after a per-key limit. Illustrative."><text class="tk" x="250" y="18">Share of API capacity, illustrative</text><text class="t" x="0" y="53">Without a limit</text><text class="ts" x="0" y="72">one client bursts</text><rect class="n fault" x="250" y="34" width="476" height="46" rx="6"/><text class="tm c" x="488" y="62">noisy client 70%</text><rect class="n flow" x="730.0" y="34" width="204" height="46" rx="6"/><text class="tm c" x="832" y="62">everyone else 30%</text><text class="t" x="0" y="135">With a per-key limit</text><text class="ts" x="0" y="154">burst is capped</text><rect class="n warn" x="250" y="116" width="170" height="46" rx="6"/><text class="tm c" x="335" y="144">noisy 25%</text><rect class="n ok" x="424.0" y="116" width="510" height="46" rx="6"/><text class="tm c" x="679" y="144">everyone else 75%</text><text class="ts" x="250" y="200">Split is made up to show the idea. Real shares: <tspan class="tf">TBD, measure</tspan></text></svg></div>
+    <figure class="fig wide"><div class="fig-scroll"><svg viewBox="0 0 960 230" role="img" aria-label="Shared capacity split between one noisy client and everyone else, before and after a per-key limit. Illustrative."><text class="tk" x="250" y="18">Share of API capacity, illustrative</text><text class="t" x="0" y="53">Without a limit</text><text class="ts" x="0" y="72">one client bursts</text><rect class="n fault" x="250" y="34" width="476" height="46" rx="6"/><text class="tm c" x="488" y="62">noisy client 70%</text><rect class="n flow" x="730.0" y="34" width="204" height="46" rx="6"/><text class="tm c" x="832" y="62">everyone else 30%</text><text class="t" x="0" y="135">With a per-key limit</text><text class="ts" x="0" y="154">burst is capped</text><rect class="n warn" x="250" y="116" width="170" height="46" rx="6"/><text class="tm c" x="335" y="144">noisy 25%</text><rect class="n ok" x="424.0" y="116" width="510" height="46" rx="6"/><text class="tm c" x="679" y="144">everyone else 75%</text><text class="ts" x="250" y="200">Split is made up to show the idea. Real shares: <tspan class="tf">not measured</tspan></text></svg></div>
       <figcaption><b>The problem and the goal.</b> Illustrative split. Replace with measured traffic before review.</figcaption></figure>
   </section>
 
@@ -71,7 +71,7 @@
       <div class="g"><h3>Goals</h3><ul>
         <li>Give each API key a fair, predictable limit.</li>
         <li>Tell clients where they stand with response headers.</li>
-        <li>Add at most 5 ms to p99 latency. <span class="model">proposed target</span></li>
+        <li>Add at most 5 ms to p99 latency, a proposed target.</li>
         <li>Make limits visible: metrics and a dashboard.</li></ul></div>
       <div class="ng"><h3>Non-goals</h3><ul>
         <li>Billing or monthly quotas.</li>
@@ -102,7 +102,7 @@ if tokens >= 1:
     return ALLOW, floor(tokens - 1)
 else:
     return DENY, ceil((1 - tokens) / rate)           <span class="c">-- seconds for Retry-After</span></pre></div>
-    <p class="aside">Limits per plan are configuration: rate and capacity per key. Values <span class="tbd">TBD</span>.</p>
+    <p class="aside">Limits per plan are configuration: rate and capacity per key. The values are not decided.</p>
   </section>
 
   <section id="algorithm" data-nav="Algorithm">
@@ -127,17 +127,17 @@ else:
 
   <section id="rollout" data-nav="Rollout">
     <h2>Measure first, reject last</h2>
-    <ol class="phases wide"><li><b>Shadow</b><span class="when"><span class="tbd">TBD: dates</span></span>Count and log would-be 429s. Reject nothing.<em class="gate">Exit when: false-block rate is acceptable <span class="tbd">TBD: threshold</span></em></li><li><b>Warn</b><span class="when"><span class="tbd">TBD: dates</span></span>Send rate-limit headers. Still reject nothing.<em class="gate">Exit when: clients have had notice <span class="tbd">TBD: period</span></em></li><li><b>Enforce new keys</b><span class="when"><span class="tbd">TBD: dates</span></span>Reject over-limit requests for keys created after launch.<em class="gate">Exit when: no support escalations from new keys</em></li><li><b>Enforce all</b><span class="when"><span class="tbd">TBD: dates</span></span>Same rule for every key. Overrides stay available.<em class="gate">Done when: dashboards and alerts are owned</em></li></ol>
+    <ol class="phases wide"><li><b>Shadow</b><span class="when"></span>Count and log would-be 429s. Reject nothing.<em class="gate">Exit when: false-block rate is acceptable</em></li><li><b>Warn</b><span class="when"></span>Send rate-limit headers. Still reject nothing.<em class="gate">Exit when: clients have had notice</em></li><li><b>Enforce new keys</b><span class="when"></span>Reject over-limit requests for keys created after launch.<em class="gate">Exit when: no support escalations from new keys</em></li><li><b>Enforce all</b><span class="when"></span>Same rule for every key. Overrides stay available.<em class="gate">Done when: dashboards and alerts are owned</em></li></ol>
   </section>
 
   <section id="risks" data-nav="Risks">
     <h2>What could go wrong and what we do about it</h2>
-    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead><tbody><tr><td>Redis is slow or down</td><td>Medium</td><td>High</td><td>Fail open and alert. Time-box Redis calls. <span class="tbd">TBD: timeout value</span></td></tr><tr><td>A hot key overloads one Redis shard</td><td>Low</td><td>Medium</td><td>Watch per-key call rate. Shard by key hash.</td></tr><tr><td>A wrong limit blocks a paying customer</td><td>Medium</td><td>High</td><td>Shadow mode first. Per-key override. Dashboard of 429s by key.</td></tr><tr><td>Clients retry 429s immediately and make it worse</td><td>Medium</td><td>Medium</td><td>Send Retry-After. Document backoff with jitter.</td></tr><tr><td>Clock differences between gateways</td><td>Low</td><td>Low</td><td>Use the Redis server clock inside the script.</td></tr></tbody></table></div>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr></thead><tbody><tr><td>Redis is slow or down</td><td>Medium</td><td>High</td><td>Fail open and alert. Time-box Redis calls.</td></tr><tr><td>A hot key overloads one Redis shard</td><td>Low</td><td>Medium</td><td>Watch per-key call rate. Shard by key hash.</td></tr><tr><td>A wrong limit blocks a paying customer</td><td>Medium</td><td>High</td><td>Shadow mode first. Per-key override. Dashboard of 429s by key.</td></tr><tr><td>Clients retry 429s immediately and make it worse</td><td>Medium</td><td>Medium</td><td>Send Retry-After. Document backoff with jitter.</td></tr><tr><td>Clock differences between gateways</td><td>Low</td><td>Low</td><td>Use the Redis server clock inside the script.</td></tr></tbody></table></div>
   </section>
 
   <section id="questions" data-nav="Open questions">
     <h2>Four things we have not decided</h2>
-    <ul class="qs"><li><span>What are the per-plan rate and burst values?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Needed before: Phase 3</small></li><li><span>Fail open or fail closed when Redis is down?</span><span class="chip" data-s="proposed">Proposed: fail open</span><small>Owner: <span class="tbd">TBD</span> · Needs security review</small></li><li><span>Do we need limits shared across regions?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span> · Out of scope for v1</small></li><li><span>Should limits also apply per endpoint?</span><span class="chip" data-s="open">Open</span><small>Owner: <span class="tbd">TBD</span></small></li></ul>
+    <ul class="qs"><li><span>What are the per-plan rate and burst values?</span><span class="chip" data-s="open">Open</span><small>Needed before: Phase 3</small></li><li><span>Fail open or fail closed when Redis is down?</span><span class="chip" data-s="proposed">Proposed: fail open</span><small>Needs security review</small></li><li><span>Do we need limits shared across regions?</span><span class="chip" data-s="open">Open</span><small>Out of scope for v1</small></li><li><span>Should limits also apply per endpoint?</span><span class="chip" data-s="open">Open</span></li></ul>
   </section>
 
   <section id="sources">

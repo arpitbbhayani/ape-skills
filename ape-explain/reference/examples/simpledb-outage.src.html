@@ -63,7 +63,7 @@
     <h2>One timeout value decided blip or outage</h2>
     <ul class="rules">
       <li>The <span class="ref" data-ref="timeout">timeout</span> is the dashed line. A reply slower than it counts as a miss.</li>
-      <li>A node leaves after 3 misses in a row.<span class="model">model rule</span> Each departure adds work for the lock service, so <span class="ref" data-ref="latency">reply time</span> climbs.<span class="model">model rule</span></li>
+      <li>In this model a node leaves after 3 misses in a row, and each departure adds work for the lock service, so <span class="ref" data-ref="latency">reply time</span> climbs.</li>
       <li>Both rules are this page's toy, not the source. The source says only that nodes left after repeated timeouts.</li>
     </ul>
     <p class="cue" data-l="Try"><span>start at 300 ms, which reproduces the outage. Slide right until the <span class="ref" data-ref="nodes">nodes</span> survive.</span></p>

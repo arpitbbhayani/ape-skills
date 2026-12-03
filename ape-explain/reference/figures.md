@@ -69,7 +69,7 @@ A figure that changes (stepper, live) must have its end states and its result re
 
 **Alternatives.** Not a paragraph per option. `table.matrix` with identical criteria; if one parameter decides the winner, a live figure where all options run on the same input.
 
-**Rollout.** `ol.phases` (goal, date or TBD, exit gate). If traffic share matters, a small bar per phase.
+**Rollout.** `ol.phases` (goal, date or blank, exit gate). If traffic share matters, a small bar per phase.
 
 **Problem picture.** Before the proposal, show the pain: shares of a resource, a latency tail, a failure chain. Mark it illustrative unless measured.
 

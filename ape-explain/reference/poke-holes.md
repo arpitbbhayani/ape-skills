@@ -4,7 +4,7 @@ Run it on your own page before delivering a design doc, a system design, a PR gu
 
 ## How
 1. Re-read the page cold (`readthrough.py`), then go through the lists below. Name at most 8 to 12 holes, ranked by how much each would hurt a reader or a decision. Be specific: quote the sentence, say what is missing.
-2. For each, choose: **fix** (you can answer it from the source), **surface** (add to risks or open questions with an owner of TBD), or **flag** (put it in your gaps report). Never fill a hole with an invented answer.
+2. For each, choose: **fix** (you can answer it from the source), **surface** (add to risks or open questions with the owner left blank), or **flag** (put it in your gaps report). Never fill a hole with an invented answer.
 3. For a design doc, do not decide for the author. Offer a proposed answer, marked `proposed`.
 
 ## Holes in the design (design docs, system designs, migrations)

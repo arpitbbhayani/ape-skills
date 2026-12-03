@@ -42,7 +42,7 @@ with | between cells; these are markup, not errors.
 ## What to do with what comes back
 - **The retell first.** Compare the three sentences with the `Answer` line of your spine. If the reader's version misses the point, the page did not land: the first screen (H1, dek, first figure) is the usual cause, so fix that before anything else. If the part they understood least is the hard part of the source, that section needs a worked example or a figure, not more words.
 - **wrong** and **misleading:** fix on the page, or cut the claim. Update the ledger if a number moved.
-- **unlabelled additions:** tag them (`our reading`, `assumption`, `drafter`) or remove them.
+- **unlabelled additions:** say in the sentence that they are the page's own, or remove them. Do not add a tag or chip.
 - **omitted:** add it only if the stated reader needs it. A finding that restores detail you cut on purpose for this reader goes in the gaps report, not on the page.
 - **unclear, undefined, unanswered:** fix if the source answers it; otherwise show it as "not stated" or an open question.
 - Rebuild and re-verify. Anything you decide not to act on goes in the gaps report with the reason. Do not drop a finding silently.

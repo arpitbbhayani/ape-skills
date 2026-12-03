@@ -1,4 +1,4 @@
-/* ape-explain runtime: stepper and its filmstrip, live-figure helper, linked highlight, theme toggle, side nav. No dependencies. */
+/* ape-explain runtime: stepper and its filmstrip, live-figure helper, linked highlight, theme selector, side nav. No dependencies. */
 (function(){
   if(window.__apeExplain)return;window.__apeExplain=1;   /* idempotent: a host may re-run scripts */
   var $=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -8,22 +8,69 @@
     $('svg').forEach(function(s){if(s.pauseAnimations)s.pauseAnimations()});
   }
 
-  /* ---- theme: auto -> light -> dark ---- */
+  /* ---- theme selector: Auto | Light | Dark. Auto follows the Slashdocs reader if there is one, else the OS. ---- */
   var root=document.documentElement,tbtn=document.querySelector('[data-theme-toggle]');
-  var modes=['auto','light','dark'];
+  var modes=['auto','light','dark'],tsel=null;
   function setTheme(m){
     if(m==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',m);
-    if(tbtn)tbtn.textContent='Theme: '+m;
-    try{localStorage.setItem('ape-theme',m)}catch(e){}
+    if(tsel)[].forEach.call(tsel.children,function(b){b.setAttribute('aria-pressed',b.getAttribute('data-mode')===m?'true':'false')});
+    if(!root.hasAttribute('data-slashdocs-theme'))try{localStorage.setItem('ape-theme',m)}catch(e){}
   }
-  var hostTheme=root.hasAttribute('data-slashdocs-theme');   /* Slashdocs sets the theme; do not fight it */
-  if(!hostTheme){
-    var saved=root.getAttribute('data-theme')||'auto';try{saved=localStorage.getItem('ape-theme')||saved}catch(e){}
-    setTheme(modes.indexOf(saved)<0?'auto':saved);
-    if(tbtn)tbtn.addEventListener('click',function(){
-      var cur=root.getAttribute('data-theme')||'auto';setTheme(modes[(modes.indexOf(cur)+1)%3]);
+  if(tbtn){
+    tsel=document.createElement('div');tsel.className='themesel';tsel.setAttribute('role','group');tsel.setAttribute('aria-label','Theme');
+    modes.forEach(function(m){
+      var b=document.createElement('button');b.type='button';b.setAttribute('data-mode',m);
+      b.textContent=m.charAt(0).toUpperCase()+m.slice(1);b.addEventListener('click',function(){setTheme(m)});tsel.appendChild(b);
     });
-  }else if(tbtn){tbtn.hidden=true}
+    tbtn.parentNode.replaceChild(tsel,tbtn);
+  }
+  /* Inside Slashdocs every document shares one origin, so a stored choice would override the reader's theme on all of them: there the choice lasts for this view only. */
+  var hosted=root.hasAttribute('data-slashdocs-theme');
+  var saved=root.getAttribute('data-theme')||'auto';if(!hosted)try{saved=localStorage.getItem('ape-theme')||saved}catch(e){}
+  setTheme(modes.indexOf(saved)<0?'auto':saved);
+
+  /* ---- hover cards: a link to something on this page shows what it points at.
+     a.term -> a glossary dt: the term and its definition. Any other in-page link -> the heading and first sentence of its target,
+     or a figure's caption. The card repeats text that is already on the page; nothing lives only in it. ---- */
+  (function(){
+    var card=null,timer=null,cur=null;
+    function txt(el){return el?el.textContent.replace(/\s+/g,' ').trim():''}
+    function clip(t,n){if(t.length<=n)return t;var c=t.slice(0,n),d=c.lastIndexOf('. ');return d>n*.5?c.slice(0,d+1):c.replace(/\s+\S*$/,'')+'\u2026'}
+    function describe(t){
+      var tag=t.tagName,h,b;
+      if(tag==='DT'){h=txt(t);b=txt(t.nextElementSibling)}
+      else if(tag==='FIGURE'){var fc=t.querySelector('figcaption');h=txt(fc&&fc.querySelector('b'));b=txt(fc).slice(h.length)}
+      else if(tag==='SECTION'){h=txt(t.querySelector('h2'));b=txt(t.querySelector(':scope>p:not(.aside):not(.cue)'))}
+      else if(/^H[2-4]$/.test(tag)){h=txt(t);var n=t.nextElementSibling;while(n&&n.tagName!=='P')n=n.nextElementSibling;b=txt(n)}
+      else{h='';b=txt(t)}
+      h=h.replace(/^#\s*|\s*#$/,'');
+      return (h||b)?{h:h,b:clip(b.trim(),tag==='DT'?400:220)}:null;
+    }
+    function hide(){clearTimeout(timer);if(card)card.hidden=true;if(cur){cur.removeAttribute('aria-describedby');cur=null}}
+    function show(a){
+      var id=decodeURIComponent(a.getAttribute('href').slice(1)),t=id&&document.getElementById(id);if(!t)return;
+      var d=describe(t);if(!d)return;
+      if(!card){card=document.createElement('div');card.className='popcard';card.id='ape-popcard';card.setAttribute('role','tooltip');document.body.appendChild(card)}
+      card.textContent='';
+      if(d.h){var hb=document.createElement('b');hb.textContent=d.h;card.appendChild(hb)}
+      if(d.b){var sp=document.createElement('span');sp.textContent=d.b;card.appendChild(sp)}
+      card.hidden=false;cur=a;a.setAttribute('aria-describedby','ape-popcard');
+      var r=a.getClientRects()[0]||a.getBoundingClientRect(),W=document.documentElement.clientWidth,cw=card.offsetWidth,ch=card.offsetHeight;
+      var x=Math.max(12,Math.min(r.left,W-cw-12)),y=r.bottom+8;
+      if(y+ch>window.innerHeight-8&&r.top-ch-8>0)y=r.top-ch-8;
+      card.style.left=(x+window.scrollX)+'px';card.style.top=(y+window.scrollY)+'px';
+    }
+    function link(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');return a&&a.getAttribute('href').length>1&&!a.closest('nav,.popcard')?a:null}
+    document.addEventListener('mouseover',function(e){var a=link(e);if(!a||a===cur)return;clearTimeout(timer);timer=setTimeout(function(){show(a)},160)});
+    document.addEventListener('mouseout',function(e){if(link(e))hide()});
+    document.addEventListener('focusin',function(e){var a=link(e);if(a&&a.matches(':focus-visible'))show(a)});
+    document.addEventListener('focusout',hide);
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')hide()});
+    window.addEventListener('scroll',hide,{passive:true});
+  })();
+
+  /* the collapsed contents of a decision doc opens for print */
+  window.addEventListener('beforeprint',function(){var d=document.querySelector('nav.contents details');if(d)d.open=true});
 
   /* ---- stepper: figure.stepper > .stage [data-s | data-at] + ol.cap > li ---- */
   $('.stepper').forEach(function(fig){

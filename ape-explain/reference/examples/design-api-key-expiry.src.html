@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API key expiry design</title>
+<meta name="description" content="API keys get an expiry date and a two-week overlap for rotation, checked at the gateway, so a leaked key stops working without anyone noticing the leak.">
+<meta name="ape-type" content="design">
+<style>
+{{BASE_CSS}}
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads. Keep as is. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-fault" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--fault)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-flow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--flow)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="a-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs></svg>
+
+<main class="doc">
+  <div class="topbar"><span>Design doc · API keys · Platform · sample</span><button type="button" data-theme-toggle>Theme: auto</button></div>
+  <header class="head">
+    <h1>Give every API key an expiry date, and two weeks to replace it</h1>
+    <p class="dek">A key stops working 90 days after it is made. For the last 14 days a second key may run beside it, so a service can switch without downtime. For teams that own a service key, and for the gateway team who enforce it.</p>
+    <dl class="docmeta">
+      <div><dt>Status</dt><dd><span class="chip" data-s="draft">Draft</span></dd></div>
+      <div><dt>Authors</dt><dd></dd></div>
+      <div><dt>Reviewers</dt><dd></dd></div>
+      <div><dt>Last updated</dt><dd>2027-02-10</dd></div>
+      <div><dt>Decision needed by</dt><dd></dd></div>
+    </dl>
+    <nav class="contents"></nav>
+  </header>
+
+  <section id="tldr" data-nav="Summary">
+    <p class="aside note"><strong>This is a sample.</strong> It shows the order and the components ape-explain uses for a design a reviewer has not seen: the thing in use first, the mechanism after. The product and every number are illustrative. A blank marks what a real author must fill in.</p>
+    <div class="tldr wide">
+      <div><b>Problem</b><p>An API key works until someone deletes it. A key that leaks keeps working for as long as nobody notices.</p></div>
+      <div><b>Proposal</b><p>Each new key carries an expiry date. The gateway refuses a key after that date. In the last two weeks its owner may make a second key and run both.</p></div>
+      <div><b>Ask</b><p>Approve the expiry rule, the overlap, and the choice below about remembered answers. Keys that exist today are out of scope until the open question on them is answered.</p></div>
+    </div>
+    <div class="decision wide">
+      <b>Proposed decision</b>
+      <p class="s">New keys expire after a fixed lifetime, and rotation is one call that overlaps the old key with the new one.</p>
+      <ul><li>A leaked key has an end date nobody has to remember to set.</li><li>The overlap means a rotation needs no downtime and no coordination between teams.</li><li>The cost: every key owner now has a recurring task, and a missed rotation is an outage for that service.</li></ul>
+      <p class="revisit"><b>Revisit if</b>missed rotations cause more incidents than leaked keys did.</p>
+    </div>
+  </section>
+
+  <section id="screen" data-nav="The screen">
+    <h2>One screen covers it: when each key ends, and whether its replacement is live</h2>
+    <p>Nothing here is built, and the first version ships the API only. This wireframe shows what a key owner would need, to judge whether the API is enough to build on. It shows layout and content, not visual design.</p>
+    <figure class="fig wide" id="wf-key">
+      <div class="wf">
+        <div class="wf-bar"><span>Console / billing-sync / API keys</span><span>2 of 2 keys in use</span></div>
+        <div class="wf-body">
+          <div class="wf-card">
+            <div class="wf-row"><span class="wf-lbl">Key</span><span class="wf-in">key_a1 ...f3c9</span><span class="wf-note">made 1 Mar 2027</span></div>
+            <div class="wf-row"><span class="wf-lbl">Expires</span><span class="wf-in">30 May 2027, 00:00 UTC</span><span class="wf-note">expires in 10 days</span></div>
+            <div class="wf-note">In words: this key works until the end of 29 May. A replacement was made on 18 May, so nothing stops when it ends.</div>
+          </div>
+          <div class="wf-card">
+            <div class="wf-row"><span class="wf-lbl">Key</span><span class="wf-in">key_b2 ...07de</span><span class="wf-note">made 18 May 2027, replaces key_a1</span></div>
+            <div class="wf-row"><span class="wf-lbl">Expires</span><span class="wf-in">16 Aug 2027, 00:00 UTC</span><span class="wf-yes">in use since 19 May</span></div>
+          </div>
+          <div class="wf-row"><span class="wf-note">A service may hold two keys only while one is in its last 14 days. Rotate was used on 18 May, and is offered again when key_b2 reaches its last 14 days.</span></div>
+        </div>
+      </div>
+      <figcaption><b>Key page for billing-sync, on 20 May.</b> It reads <code>GET /v1/services/{service}/keys</code>. A Rotate button sends <code>POST /v1/keys/{key_id}/rotate</code>. It is offered only inside a key's last 14 days and not while a replacement exists, so it is absent here. "In use since" needs a last-used time per key, which this design does not store.</figcaption>
+    </figure>
+    <h3>What the screen needs that the design does not have yet</h3>
+    <ul>
+      <li><strong>A last-used time per key.</strong> Without it an owner cannot tell whether the new key is live before the old one ends.</li>
+      <li><strong>Someone to tell.</strong> A key belongs to a service, not a person. Who is warned before expiry is not decided.</li>
+    </ul>
+  </section>
+
+  <section id="example" data-nav="Worked example">
+    <h2>billing-sync makes a key on 1 March, replaces it on 18 May, and the old one ends on 30 May</h2>
+    <p>The same key and dates run through the rest of this page. Field names are the intent; the API reference fixes them.</p>
+    <div class="wide"><pre class="code"><span class="c"># 1. Make a key. The response is the only time the secret is shown.</span>
+<b>POST</b> /v1/services/billing-sync/keys
+{ "id": "key_a1", "expires_at": "2027-05-30T00:00:00Z", "secret": "..." }
+
+<span class="c"># 2. Inside the last 14 days, make its replacement. The old key keeps its own end date.</span>
+<b>POST</b> /v1/keys/key_a1/rotate
+{ "id": "key_b2", "expires_at": "2027-08-16T00:00:00Z", "replaces": "key_a1", "secret": "..." }</pre></div>
+    <p class="aside">A sketch of the shapes. Nothing here has been run.</p>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Request made with</th><th>When (UTC)</th><th>Result</th><th>Why</th></tr></thead><tbody>
+      <tr><td>key_a1</td><td>10 May</td><td>allowed</td><td>20 days left. No warning yet.</td></tr>
+      <tr><td>key_a1</td><td>20 May</td><td>allowed, with a warning header</td><td>Inside the last 14 days, so every answer says when the key ends.</td></tr>
+      <tr><td>key_b2</td><td>20 May</td><td>allowed</td><td>Both keys work during the overlap.</td></tr>
+      <tr><td>key_a1</td><td>29 May, 23:59</td><td>allowed, with a warning header</td><td>The end instant is not included.</td></tr>
+      <tr><td>key_a1</td><td>30 May, 00:00</td><td>refused, 401 <code>key_expired</code></td><td>The key ended at this instant.</td></tr>
+      <tr><td>A key made before this ships</td><td>any</td><td>allowed</td><td>It has no end date. See the open questions.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="impact" data-nav="Who is affected">
+    <h2>Key owners gain a task every 90 days; a leaked key gains an end date</h2>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Who</th><th>What changes</th><th>What it costs</th></tr></thead><tbody>
+      <tr><td>Teams that own a service key</td><td>Each key ends 90 days after it is made. One call replaces it.</td><td>A rotation every 90 days. A missed one stops their service.</td></tr>
+      <tr><td>Gateway team</td><td>The key check also compares the end date with the clock.</td><td>One more field in what the gateway remembers per key, and the choice below.</td></tr>
+      <tr><td>On-call</td><td>A new kind of 401, with its own reason.</td><td>A new alert and a runbook entry. Owner not decided.</td></tr>
+      <tr><td>Keys that exist today</td><td>Nothing in this version.</td><td>The risk this design removes stays for them.</td></tr>
+    </tbody></table></div>
+    <p>Not measured yet: how many keys exist, how old the oldest is, and how many services could rotate without a deploy.</p>
+  </section>
+
+  <section id="choices" data-nav="Choice to make">
+    <h2>One choice the reviewer must make before approval</h2>
+    <p>In one place the design, as written, lets a key work after it has ended. It has a suggested fix, marked recommended. It is not decided yet.</p>
+    <h3>A key that has ended must not keep working from a remembered answer</h3>
+    <p>The gateway does not look a key up on every request. It remembers the answer for a few minutes. This is caching. Today that is harmless, because a key never changes from valid to ended by itself. With an end date it does. A key checked just before midnight is remembered as valid, and stays valid until the gateway forgets it.</p>
+    <figure class="fig wide" id="cache-strip">
+      <div class="dq">
+        <div class="dq-row"><span class="dq-tag">As designed</span><span class="dq-b">29 May, 23:58. The gateway checks key_a1 and remembers "valid".</span><span class="dq-a">→</span><span class="dq-b">30 May, 00:00. key_a1 ends.</span><span class="dq-a">→</span><span class="dq-b bad">00:02. A request with key_a1 is allowed, from the remembered answer.</span></div>
+        <div class="dq-row"><span class="dq-tag">With option A</span><span class="dq-b">29 May, 23:58. The gateway remembers "valid until 00:00".</span><span class="dq-a">→</span><span class="dq-b">30 May, 00:00. key_a1 ends.</span><span class="dq-a">→</span><span class="dq-b good">00:02. The remembered answer has ended too. The request is refused.</span></div>
+      </div>
+      <figcaption><b>A remembered answer across the end instant.</b> The times are made up, to show the order of events. How long the gateway remembers an answer today is not measured.</figcaption>
+    </figure>
+    <div class="tblwrap wide"><table class="tbl matrix"><thead><tr><th>Option</th><th>Does an ended key still work</th><th>Cost</th></tr></thead><tbody>
+      <tr><td class="pick">A. Remember an answer only until the key's end date (recommended)</td><td data-v="good" class="pick">No</td><td data-v="ok" class="pick">The gateway stores the end date with each remembered answer</td></tr>
+      <tr><td>B. Remember nothing; look every key up on every request</td><td data-v="good">No</td><td data-v="bad">A lookup on every request</td></tr>
+      <tr><td>C. Leave it; a key works a few minutes past its end</td><td data-v="bad">Yes, for as long as answers are remembered</td><td data-v="good">Nothing to build</td></tr>
+    </tbody></table></div>
+    <div class="matrixkey"><span>● good</span><span>◐ acceptable</span><span>○ weak</span><span>Assessed by the drafter, not measured.</span></div>
+    <p>Suggested decider: the gateway team, because they do the work.</p>
+  </section>
+
+  <section id="why" data-nav="Problem">
+    <h2>A key with no end date is only as safe as the place it was last pasted</h2>
+    <p>A service key is a long secret that a program sends with each request. It is copied into a config file, sometimes into a chat message or a ticket, and it works from anywhere. Nothing about the key changes when a copy leaks, so nobody learns of the leak from the key itself. The only defence today is that someone notices and deletes it.</p>
+    <p>An end date does not stop a leak. It limits how long a leak matters, without anyone having to notice it. How often keys leak here is not measured.</p>
+  </section>
+
+  <section id="rules" data-nav="The rule">
+    <h2>A key ends at an instant, and its replacement never extends it</h2>
+    <p>A key is valid from the moment it is made until its end instant. Rotation makes a new key with its own full lifetime. It does not move the old key's end date, so a leaked key cannot be kept alive by rotating it.</p>
+    <h3>At the edges</h3>
+    <ul>
+      <li>The end instant is not included: a key that ends at 00:00 works at 23:59:59 and is refused at 00:00:00.</li>
+      <li>End dates are UTC. The screen may show local time; the rule does not use it.</li>
+      <li>Rotation is refused before the last 14 days, so a service cannot hold two long-lived keys.</li>
+      <li>A second rotation of the same key is refused while its replacement exists.</li>
+      <li>The gateway's clock decides. Gateway clocks are assumed to agree to within a second.</li>
+    </ul>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Limit</th><th>Value</th><th>Changes how</th></tr></thead><tbody>
+      <tr><td>Lifetime of a key</td><td>90 days</td><td>Config</td></tr>
+      <tr><td>Overlap for rotation</td><td>14 days</td><td>Config</td></tr>
+      <tr><td>Keys per service</td><td>2, and only during the overlap</td><td>Release</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="path" data-nav="The check">
+    <h2>The gateway compares one date with its clock; nothing else on the request path changes</h2>
+    <figure class="fig wide" id="check-path"><div class="fig-scroll"><svg viewBox="0 0 960 250" role="img" aria-label="A request with a key goes from the billing-sync service to the gateway. The gateway reads the key and its end date from the key store, compares the end date with its clock, and either forwards the request or answers 401 key expired.">
+      <rect class="n" x="40" y="80" width="170" height="64" rx="10"/><text class="t c" x="125" y="110">billing-sync</text><text class="ts c" x="125" y="130">sends key_a1</text>
+      <rect class="n flow" x="380" y="70" width="210" height="84" rx="10"/><text class="t c" x="485" y="104">Gateway</text><text class="ts c" x="485" y="124">end date after now?</text>
+      <use href="#i-db" class="ic " x="800" y="80" width="60" height="60"/><text class="t c" x="830" y="160">Key store</text><text class="ts c" x="830" y="180">key, end date</text>
+      <path class="e flow" d="M214 100H376"/><text class="ts c" x="295" y="90">request + key</text>
+      <path class="e fault" d="M376 130H214"/><text class="ts c" x="295" y="150">401 key_expired</text>
+      <path class="e flow" d="M594 112H796"/><text class="ts c" x="695" y="102">reads, then remembers</text>
+      <path class="e ok" d="M485 158V216"/><text class="ts" x="497" y="200">forwards if the key has not ended</text>
+    </svg></div>
+    <div class="legend"><span><i class="flow"></i>changed step</span><span><i class="ok"></i>allowed</span><span><i class="fault"></i>refused</span></div>
+    <figcaption><b>The check.</b> The only new work is one comparison. What the gateway remembers, and for how long, is the choice above.</figcaption></figure>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Situation</th><th>Result</th></tr></thead><tbody>
+      <tr><td>The key has ended</td><td>401 with reason <code>key_expired</code>. Never a generic 401, so an owner can tell an ended key from a wrong one.</td></tr>
+      <tr><td>The key store cannot be reached</td><td>As today. This design does not change it.</td></tr>
+      <tr><td>A key has no end date</td><td>Allowed. Only keys made before this ships are in that state.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="rejected" data-nav="Why this">
+    <h2>Why an end date and an overlap, and what was set aside</h2>
+    <div class="tblwrap wide"><table class="tbl"><thead><tr><th>Question</th><th>Chosen</th><th>Rejected</th><th>Why</th></tr></thead><tbody>
+      <tr><td>How does a key end</td><td>A fixed lifetime set when the key is made</td><td>Owners delete keys on a schedule they keep themselves</td><td>A schedule that depends on memory is the situation today. Cost: a missed rotation is an outage, where today it is nothing.</td></tr>
+      <tr><td>How does a service switch keys</td><td>Two keys work during an overlap</td><td>The new key replaces the old one at once</td><td>A switch at once needs the deploy and the rotation to happen together. Cost: for 14 days a service has two secrets to protect.</td></tr>
+      <tr><td>Can an owner extend a key</td><td>No</td><td>An extend call</td><td>An extend call would let whoever holds a leaked key keep it alive. Cost: no escape hatch during an incident; see the open questions.</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="rollout" data-nav="Rollout">
+    <h2>Warn first, refuse later</h2>
+    <ol class="phases wide"><li><b>Record</b><span class="when"></span>New keys get an end date. The gateway refuses nothing and counts what it would have refused.<em class="gate">Exit when: the choice above is made and built</em><em class="rollback">Rollback: stop writing end dates</em></li><li><b>Warn</b><span class="when"></span>Answers carry the warning header in the last 14 days. Still nothing is refused.<em class="gate">Exit when: every owner of a key in its last 14 days has been told</em><em class="rollback">Rollback: stop sending the header</em></li><li><b>Refuse</b><span class="when"></span>An ended key gets 401 <code>key_expired</code>.<em class="gate">Done when: the alert and the runbook have an owner</em><em class="rollback">Rollback: one flag returns the gateway to counting</em></li></ol>
+  </section>
+
+  <section id="questions" data-nav="Open questions">
+    <h2>Two questions are open, and one has only a proposed answer</h2>
+    <ul class="qs"><li><span>Do keys that exist today get an end date, and with how much notice?</span><span class="chip" data-s="open">Open</span><small>Needed before: Refuse</small></li><li><span>Who is warned before a key ends, when a key belongs to a service and not a person?</span><span class="chip" data-s="open">Open</span><small>Needed before: Warn</small></li><li><span>Is there an emergency path when a team misses a rotation during an incident?</span><span class="chip" data-s="proposed">Proposed: no, make a new key</span></li></ul>
+  </section>
+
+  <section id="sources">
+    <h2>Where this comes from</h2>
+    <ul class="sources">
+      <li>A sample brief written for this skill. There is no source document; the product, the dates and the three proposed limits are illustrative.</li>
+    </ul>
+  </section>
+</main>
+<script>
+{{RUNTIME_JS}}
+</script>
+</body>
+</html>

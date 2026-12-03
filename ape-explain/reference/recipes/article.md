@@ -31,10 +31,10 @@ URL (fetch it, strip navigation and footers), file path, pasted text. For docume
 - **API or product docs:** organise by what the reader wants to do, not by the doc's table of contents. Show the 2 or 3 core flows end to end, then gotchas and limits.
 - **Spec or RFC (explaining an existing one):** summary, the MUST/SHOULD rules as a table, one worked example as a stepper, and what is left unspecified.
 - **Existing design doc (explaining or reviewing):** use the design-doc page shape in `design-doc.md`, built from what the doc says. Add the gaps you find as open questions, marked as yours.
-- **Drafting a blog from notes:** thesis first, then three figures that earn the claim, then the honest limits. Keep the author's voice and claims; flag unsupported claims as TBD rather than inventing evidence.
+- **Drafting a blog from notes:** thesis first, then three figures that earn the claim, then the honest limits. Keep the author's voice and claims; say plainly which claims are unsupported rather than inventing evidence.
 
 ## Your reading versus the author's
-An explainer of someone's argument adds framing: you group their points, name their steps, count their reasons. Each of those is yours. Tag it `our reading` (or say "the labels are mine") the first time, and never put your count or your summary word in a heading as if the author used it. If the reader has a decision to make and the piece does not ask for one, the author's argument still leads; what it means for the reader's decision goes last, tagged as your reading, and it may not soften or harden the author's position.
+An explainer of someone's argument adds framing: you group their points, name their steps, count their reasons. Each of those is yours. Say so in a sentence ("the labels are mine") the first time, and never put your count or your summary word in a heading as if the author used it. If the reader has a decision to make and the piece does not ask for one, the author's argument still leads; what it means for the reader's decision goes last, tagged as your reading, and it may not soften or harden the author's position.
 
 ## Honesty
 - Attribute: "the author argues", "the docs say". Do not turn an author's opinion into a fact.

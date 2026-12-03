@@ -17,7 +17,7 @@ Run it on all prose after the page is written and before the cold read. The goal
 - **Balanced-on-the-surface paragraphs** where one side is obviously the answer.
 
 ## What never to cut
-Numbers, units, dates, attributions ("the author argues"), the condition on a caveat, a defined term at its first use, a `.model` or `TBD` tag, a source link, a negative ("does not", "not stated").
+Numbers, units, dates, attributions ("the author argues"), the condition on a caveat, a defined term at its first use, a sentence that says something is assumed or not decided, a source link, a negative ("does not", "not stated").
 
 ## Method
 Read each paragraph and ask what the reader loses if a sentence goes. If nothing, it goes. Then read the page aloud for rhythm: after cutting, vary sentence length so the prose does not turn staccato. Report a rough before and after word count in your final message only if the user cares.

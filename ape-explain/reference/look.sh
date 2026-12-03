@@ -4,9 +4,13 @@
 #   light-01.png ... desktop 1280px, light theme
 #   dark-01.png  ... desktop 1280px, dark theme
 #   phone-01.png ... 390px wide, dark theme (the page sits at the left of a 500px image)
+# Two more views, not shot by default:
+#   mid-01.png   ... 800px, light theme: a reader with a comment pane open, or a split window
+#   wide-01.png  ... 1760px, light theme: the width where the side nav shows
 # Writes to outdir (default: a temp directory) and prints each path. Read every slice.
 # Env:
-#   VIEWS="light dark phone"   which views to shoot (default all three)
+#   VIEWS="light dark phone"   which views to shoot (default these three; also mid, wide)
+#   SLASHDOCS=1                add what the Slashdocs reader adds: the "#" link in every heading (slashdocs-sim.js)
 #   ONLY=figures               keep only the slices that contain a figure, table, code block or live panel
 #   FILM=1                     show every step of each stepper as a row of frames, not just step 1
 #   SCRIPT=file.js             run this script in the page before shooting (move a slider, click Next, ...)
@@ -34,13 +38,15 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$page" "$work/page.html"
 # The page honours an explicit data-theme on <html>, so each theme is forced, not left to the OS.
-python3 -I - "$work" "${FILM:-0}" "${SCRIPT:-}" <<'PY'
+ref="$(cd "$(dirname "$0")" && pwd)"
+python3 -I - "$work" "${FILM:-0}" "${SCRIPT:-}" "${SLASHDOCS:-0}" "$ref" <<'PY'
 import re, sys, pathlib
 w = pathlib.Path(sys.argv[1]); h = (w / "page.html").read_text()
 def themed(t):
     return re.sub(r"<html\b([^>]*)>", lambda m: '<html%s data-theme="%s">' % (re.sub(r'\sdata-theme="[^"]*"', "", m.group(1)), t), h, count=1)
 extra = ""
 if sys.argv[2] == "1": extra += "<script>document.documentElement.setAttribute('data-film','')</script>"
+if sys.argv[4] == "1": extra += "<script>\n" + (pathlib.Path(sys.argv[5]) / "slashdocs-sim.js").read_text() + "\n</script>"
 if sys.argv[3]: extra += "<script>\n" + pathlib.Path(sys.argv[3]).read_text() + "\n</script>"
 # Report the page height and the vertical span of everything worth looking at closely, for the wrapper to read.
 extra += """<script>addEventListener('load',function(){setTimeout(function(){
@@ -70,7 +76,9 @@ for v in $views; do
     light) src=light.html; w=1280; win=1280 ;;
     dark)  src=dark.html;  w=1280; win=1280 ;;
     phone) src=dark.html;  w=390;  win=500  ;;
-    *) echo "look.sh: unknown view '$v' (use light, dark, phone)" >&2; exit 2 ;;
+    mid)   src=light.html; w=800;  win=800  ;;
+    wide)  src=light.html; w=1760; win=1760 ;;
+    *) echo "look.sh: unknown view '$v' (use light, dark, phone, mid, wide)" >&2; exit 2 ;;
   esac
   frame measure.html "$src" "$w" 100 0 measure
   title="$(chrome --window-size="$win,800" --dump-dom "file://$work/measure.html" | sed -n 's/.*<title>\(H=[^<]*\)<\/title>.*/\1/p' | head -1)"

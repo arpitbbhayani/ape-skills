@@ -71,18 +71,22 @@ need(not p.hex, "literal hex colours in markup (use tokens): %s" % p.hex[:5])
 need('class="kicker"' not in html and '<span class="n">' not in html and '<span class="tag">' not in html, "eyebrow labels (kicker, label above heading, card tag): remove; the top bar is the only eyebrow")
 need('@font-face' in html, "fonts not embedded: build with build.py")
 need(all(re.search(r'<ol[^>]*class="[^"]*\bcap\b', blk) for blk in re.findall(r'<figure[^>]*stepper.*?</figure>', html, flags=re.S)), "stepper without a visible step list (ol.cap)")
+_ids=set(re.findall(r'\bid="([^"]+)"', html))
+_dead=sorted({h for h in re.findall(r'<a\b[^>]*href="#([^"]+)"', html) if h not in _ids})
+need(not _dead, "links to ids that are not on the page: %s" % ", ".join("#"+d for d in _dead[:6]))
 def has(cls): return len(re.findall(r'class="(?:[^"]* )?%s(?: [^"]*)?"' % re.escape(cls), html))
+need(not has("model") and not has("tbd"), "inline labels (.model tag or .tbd chip): say it in a sentence or leave the slot blank")
+need(not re.search(r"\bTBD\b", re.sub(r"<(script|style)\b.*?</\1>","",html,flags=re.S)), "the placeholder TBD is on the page: leave the slot blank or say \"not decided\"")
 steppers=len(re.findall(r'<figure[^>]*class="[^"]*\bstepper\b', html))
 live=has("live")
 if live:
-    need(has("model"), "live figure but no .model tag on assumptions stated in text")
     need(has("snaps"), "live figure but no static result snapshots (.snaps)")
     need(has("toyrules"), "live figure but the model rules are not shown (.toyrules)")
 # Words a reader reads as prose: body text, tables, captions and hidden answers. Not counted: figure labels, the page <head>, buttons.
 prose=re.sub(r"<(svg|head|button)\b.*?</\1>","",text_only,flags=re.S)
 words=len(re.sub(r"<[^>]+>"," ",prose).split())
 print("type: %s  figures: %d  svgs: %d  words: %d (limit %d, figure labels not counted)" % (kind,p.figs,p.svgs,words,limit))
-need(words<limit, "too much text (%d words, limit %d for this type): cut or split the document" % (words,limit))
+need(words<limit, "too much text (%d words, limit %d for this type): cut, or split it%s" % (words,limit," into a decision doc and a linked reference doc (recipes/design-doc.md, 'When it runs long')" if LONG else " into two pages"))
 
 # ---- numbers against the claim ledger (page.html -> page.ledger.md) ----
 sys.dont_write_bytecode=True; sys.path.insert(0,ref)
@@ -99,7 +103,13 @@ else:
 
 # ---- advisories: shape. Printed, never fatal. The page decides its own structure. ----
 notes=([ledger_note] if ledger_note else [])+ledger_warns
-if words>=0.9*limit: notes.append("%d words is within 10 percent of the %d limit. Review fixes usually add words; cut now or plan a split." % (words,limit))
+if 0.9*limit<=words<limit: notes.append("%d words is within 10 percent of the %d limit. Review fixes usually add words; cut now or plan a split." % (words,limit))
+extra_css=len(re.findall(r"<style\b", html))-1
+if extra_css>0: notes.append("%d <style> block%s besides base.css. A page-only rule drifts from the design system and is lost on the next page: use an existing component, or add the new one to base.css with a pattern file." % (extra_css,"" if extra_css==1 else "s"))
+dm=re.search(r'<dl[^>]*class="[^"]*\bdocmeta\b[^>]*>(.*?)</dl>', html, flags=re.S)
+for dt,dd in (re.findall(r"<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>", dm.group(1), flags=re.S) if dm else []):
+    n=len(re.sub(r"<[^>]+>"," ",dd).split())
+    if n>12: notes.append("status block: '%s' runs to %d words. Keep each value to a few words; a changelog goes in the version summary when publishing." % (re.sub(r"<[^>]+>","",dt).strip(),n))
 secs=re.findall(r'<section id="([^"]+)"[^>]*>(.*?)</section>', html, flags=re.S)
 body=[(i,t) for i,t in secs if i not in ("sources","lead")]
 withfig=[i for i,t in body if "<svg" in t]
@@ -141,9 +151,16 @@ elif kind=="sysdesign":
 elif kind!="article":      # an article page follows its author's argument; a recap or glossary is not expected
     if not has("recap"): notes.append("no recap strip. Fine if the dek already carries the whole point; otherwise add a one-row overview.")
     if not has("concept") and not has("terms"): notes.append("no prerequisite cards or glossary. Fine if the audience knows the terms; check the cold read.")
+if re.search(r'</(?:figure|table|div)>\s*<aside class="mnote"', html):
+    notes.append("a margin note follows a figure: it rises beside the block above it and can cover it. Put it after a paragraph.")
 if LONG:
+    ph=re.search(r'<ol[^>]*class="[^"]*\bphases\b[^>]*>(.*?)</ol>', html, flags=re.S)
+    if ph and len(re.findall(r'class="when">\s*</span>', ph.group(1))) == len(re.findall(r"<li\b", ph.group(1))) and 'class="gate"' not in ph.group(1):
+        notes.append("the phases have no dates and no exit gates: write the rollout as two or three sentences until there is something to put in them.")
+    tb=re.search(r'class="[^"]*\btldr\b', html)
+    if tb and "Decisions needed" not in html: notes.append("no Decisions needed table under the summary: list each decision the reviewer must make, its options, the lean and a link.")
     oq=re.search(r'<ul[^>]*class="[^"]*\bqs\b[^>]*>(.*?)</ul>', html, flags=re.S)
-    print("TBD chips: %d  open questions: %d" % (has("tbd"), len(re.findall(r"<li\b", oq.group(1))) if oq else 0))
+    print("open questions: %d" % (len(re.findall(r"<li\b", oq.group(1))) if oq else 0))
 # architecture diagrams must use the system components
 svgtxt=" ".join(re.findall(r'<svg[^>]*role="img".*?</svg>', html, flags=re.S))
 kinds=re.findall(r"\b(Postgres|PostgreSQL|MySQL|Redis|Cassandra|ScyllaDB|DynamoDB|MongoDB|database|Kafka|SQS|RabbitMQ|queue|broker|Amazon S3|AWS S3|S3 bucket|CDN)\b", re.sub(r"<[^>]+>"," ",svgtxt), flags=re.I)
