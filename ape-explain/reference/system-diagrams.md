@@ -1,6 +1,6 @@
-# System diagrams
+# System diagrams (optional kit)
 
-How every architecture or system diagram is drawn. It applies to software systems (services, stores, brokers, callers). The inside of an algorithm or a model, such as the layers of a neural network, is not a system diagram: draw it with plain boxes per `figures.md`. Two parts: a fixed set of components, and a layout language (lanes, column headers, dotted connectors, hairline dividers, one idea per diagram). A reader should be able to tell a database from a broker from a service before reading a single label.
+A ready-made icon set and Python generator (`diagram.py`) for software architecture diagrams (services, stores, brokers, callers). Use it when a classic lane-based system diagram is the clearest way to show the architecture — and feel free to draw custom SVG diagrams instead whenever another visual form (rings, layers, dataflow, consensus clusters, custom icons for caches/indexes/edges) explains the system better.
 
 Source of the reference sheet: `examples/system-components.src.html` (build it with `build.py` to see it rendered). Generate diagrams with `diagram.py`.
 
@@ -15,14 +15,11 @@ Source of the reference sheet: `examples/system-components.src.html` (build it w
 | **Service** | rounded rectangle | services, APIs, gateways, anything that runs code on request | `d.service(cx, cy, w, h, label, sub)` |
 | **Async processor** | rounded rectangle with a clock mark and two offset outlines | consumers, workers, cron jobs, anything that runs later | `d.worker(cx, cy, w, h, label, sub)` |
 
-Rules:
-- **Use them.** If a diagram has a database, a broker, a person, object storage or a CDN, it is drawn with the component. A database as a plain box is a bug.
-- **One icon for every database.** Do not invent a second symbol for a cache or a search index. Say what it is in the label (`Redis`, `Postgres`) and the subtitle (`token buckets`).
-- **A pipe is a broker, never a service.** Lanes are partitions or priorities; label them if they matter.
-- **Rounded rectangles hold code.** The clock mark is what makes a processor asynchronous.
-- **Exception:** abstract members of a cluster in a state or consensus figure (nodes that fail, rejoin, leave) stay plain boxes, because the figure is about their state, not their kind.
-- State uses the same classes as everywhere: tinted `flow` for the part the page is about, `ok`, `warn`, `fault`, `down` (dashed red), `gone` (dashed grey). Pass it as the `state` argument.
-- Cloud means outside your boundary. Your own object storage is still a cloud (S3 is hosted); your own Postgres is a database.
+Tips for using this kit cleanly:
+- **Consistent shapes aid fast scanning.** Within one diagram, keep the same shape for the same kind of thing (e.g. cylinders for datastores, pipes for queues/brokers, rounded rects for services) so a reader can tell kinds apart before reading every label.
+- **Extend when helpful.** If a diagram genuinely benefits from distinguishing a cache, search index, load balancer, or custom component visually, add a clear label or clean custom shape in the same stroke/token style.
+- **Abstract nodes stay plain.** In a consensus, replication, or state figure where node state matters more than component type, plain boxes keep the focus on state.
+- **State uses the shared tokens:** tinted `flow` for the part the page is about, `ok`, `warn`, `fault`, `down` (dashed red), `gone` (dashed grey). Pass it as the `state` argument.
 
 ## Layout
 

@@ -1,19 +1,19 @@
-# Figure grammar
+# Figures and visual design
 
-How to draw a figure so every page reads as one system.
+How to design visuals that make a concept click on sight. Treat the classes and patterns below as a **starting vocabulary**, not a straitjacket: whenever a topic is clearer with a spatial drawing, curved flow, ring, heatmap, plot, Canvas simulation, or bespoke diagram, draw what fits the mental model.
 
 ## Principles
-1. The diagram carries the explanation. Cut the paragraph that repeats it.
-2. Draw the real mechanism. Every box, label and number matches the source. If a fact cannot be verified, leave it out or caption it "illustrative".
-3. One idea per diagram.
-4. Design, do not trace. Read left to right or top to bottom, no crossing connectors.
-5. Minimal chrome. No frame around the whole diagram, no shadows, no gradients. Borders belong to the things being explained.
+1. **The visual carries the explanation.** Let the reader *see* the structure, sequence, contrast or trade-off first, then use short prose beside it (`.split`) or beneath it for the "why". Cut prose that merely narrates the drawing.
+2. **Draw the real mechanism.** Every box, label and number matches the source. If a fact cannot be verified, leave it out or caption it "illustrative".
+3. **One clear idea per figure.** If a figure tries to teach three unrelated things at once, split it or step through it.
+4. **Design for the eye, do not trace.** Choose the natural layout for the subject (left-to-right flow, top-to-bottom hierarchy, radial/ring, 2D plane, matrix, timeline) and minimise crossing connectors.
+5. **Clean, legible craft.** Keep visual hierarchy crisp: generous whitespace, readable text (>= 13px), high contrast in both light and dark modes. Prefer flat, token-backed fills so state colours stay unmistakable; use subtle depth or custom colours only when they carry real domain meaning.
 
-## Canvas
-- `viewBox="0 0 960 H"`. Wide figures scroll sideways on phones (`.fig-scroll`); never shrink text to fit.
-- Plan in ASCII first, then turn columns and rows into coordinates. Gap between boxes at least 40 (cells of one row or array are the exception: see `patterns/token-row.md`). Orthogonal connectors (`M x y H x V y`).
-- SVG text does not wrap. Keep lines under about 18 characters, or use a second `<text>` 18px lower.
-- Over about 12 nodes, draw a 5 to 8 node overview and put detail in cards or a second figure.
+## Canvas & layout
+- `viewBox="0 0 960 H"` is a good default for wide figures (with `.fig-scroll` so phones scroll sideways rather than shrinking text). For side-by-side `.split` figures or compact visuals, use whatever aspect ratio fits cleanly (e.g. `viewBox="0 0 560 H"`).
+- Plan the geometry before coding coordinates. Leave enough gap between nodes for edge labels; avoid overlapping text. Orthogonal connectors (`M x y H x V y`), smooth curves (`C` / `Q`), or radial arcs are all fine — pick whichever makes relationships easiest to trace.
+- SVG text does not wrap. Keep lines concise or break them into a second `<text>` 18px lower.
+- When a diagram grows dense (roughly 12+ nodes), consider an overview + detail breakdown, a stepper, or a `.split` walkthrough rather than shrinking text.
 - Every `<svg>`: `role="img"` and an `aria-label` that states the whole idea in plain words. Every figure: a `<figcaption>` with a bold label then one sentence.
 
 ## Vocabulary (classes defined in `base.css`)
@@ -48,10 +48,11 @@ Text: `.t` 15.5px label, `.ts` 13.5px note, `.tm` 13px mono (values, ids, codes)
 - **Empty means nothing:** draw a 3px dot or omit the box; do not draw an empty box. The exception is a slot whose emptiness is a value (a zero bit, a free cell): draw the cell.
 - **Stepper figures:** build the final state first, then peel back. Per-step banner line in the SVG states the claim. Keep layout fixed across steps so the eye sees only the change. Snippet in `patterns/stepper.md`.
 - **Live figures:** one simulation drives every number. A counter never moves on its own. Seeded randomness only.
-- **Lead figure:** 2 or 3 elements and one gentle moving packet. Never the whole architecture.
+- **Lead figure:** Use it to establish the core mental model at a glance — anything from a simple 2–3 element sketch to a clean, iconic overview diagram.
+- **Any visual form that clarifies:** Rings, hub-and-spoke topologies, heatmaps, probability curves, geometric intuitions, histograms, classic sequence diagrams, or Canvas interactives are all fair game when they fit the topic better than boxes and arrows.
 
 ## Mini diagrams for concept cards
-`viewBox="0 0 280 118"`, at most 4 shapes and 1 verb. The card text says what it is; the mini diagram shows how it behaves (who talks to whom, what waits for what).
+Around `viewBox="0 0 280 118"` (or taller if the visual needs room). Keep it readable at card width: the card text says what it is; the mini diagram shows how it behaves.
 
 ## Squint test
 Blur your eyes. You should see: the focal element, the secondary element, the groups. If it is grey soup, remove things until it is not.
@@ -61,9 +62,9 @@ A figure that changes (stepper, live) must have its end states and its result re
 
 ## Diagram types for design docs
 
-**Architecture.** `system-diagrams.md` owns this: components, lanes, boundaries and the generator. Existing parts plain, the new or changed part tinted `flow`, one level per figure (see Architecture levels below).
+**Architecture.** `system-diagrams.md` offers a ready-made icon kit (`diagram.py`) for services, stores, brokers and lanes. Use it when it fits; custom diagrams are fine whenever another visual metaphor (layers, rings, dataflow, topology) explains the architecture better. Existing parts plain, the new or changed part tinted `flow`, one level per figure (see Architecture levels below).
 
-**Request flow (sequence).** Prefer a stepper over a classic sequence diagram: same layout every step, `data-s` for what persists, `data-at` for alternatives (allowed path at step 3, rejected path at step 4). Put the outcome of each step in a banner line.
+**Request flow (sequence).** Use a stepper when seeing state evolve in place makes the flow clearer, or a classic sequence diagram (`patterns/sequence.md`) when timing, interleaving or multi-party message order is the point.
 
 **Data model.** One box per record with the key in mono, key fields listed, types only if they matter. Show cardinality on edges (`1`, `n`). Pseudocode for logic goes in `pre.code`, with `<b>` on operations and `.c` on comments.
 

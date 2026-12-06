@@ -8,10 +8,10 @@ Replace the labels and numbers with the source's. Keep the geometry rules:
 - Gap between boxes at least 40, and wide enough for the edge label. Budget text width before placing anything: about 9px per character at `.t`, 7px at `.ts`, 8.4px at mono `.tm`. Two labels closer than their widths will overlap; stagger them vertically or shorten them.
 - Right-align text with the attribute `text-anchor="end"` (the `.t.r` class exists, but only for `.t`).
 
-Not covered here, on purpose:
+Beyond these copy-paste snippets, draw whatever visual form fits the topic:
 - **Options matrix.** Use `table.matrix` (a table beats a drawing for criteria).
-- **Lead illustration.** Take 2 or 3 boxes from the pipeline pattern plus one packet (see `motion.md`).
-- **Ring, hub-and-spoke, heatmap, curves, histograms.** Not in the vocabulary; draw them only when the source's mechanism needs it, from the same parts.
+- **Lead illustration.** Anything from a 2–3 element sketch to an iconic overview of the core mental model.
+- **Ring, hub-and-spoke, heatmap, curves, histograms, geometric diagrams, Canvas interactives.** Not pre-packaged as snippets, but fully welcome whenever the mechanism calls for them — build them with the shared colour tokens so light and dark modes work automatically.
 
 ## The patterns
 | File | Use it for |
@@ -35,7 +35,7 @@ Not covered here, on purpose:
 | `wireframe.md` | a screen that is not built, as layout and content (HTML, not SVG) |
 | `event-strip.md` | the same chain of three or four events told twice: today and with the fix (HTML, not SVG) |
 
-Data stores, brokers, users and clouds are not patterns: use the system components in `../system-diagrams.md`.
+For data stores, brokers, users and clouds, `../system-diagrams.md` has an optional ready-made icon kit (`diagram.py`); custom shapes are also fine when they clarify the system better.
 
 ## Right-aligned notes
 

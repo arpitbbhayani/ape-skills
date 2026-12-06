@@ -3,9 +3,9 @@
 Read this before writing any page. `tighten.md` is the pass you run afterwards; this is how to write so that pass has little to do.
 
 ## The base
-Plain words, active voice, present tense. One term per concept, defined where it first appears. Numbers over adjectives. No em dashes or en dashes in page text.
+Plain words, active voice, present tense. One term per concept, defined where it first appears. Numbers over adjectives.
 
-**Prose is a first-class medium.** Where the content is reasoning, write paragraphs of 2 to 5 sentences that move from claim to reason to consequence. Give a long run of text entry points: a heading that states the point, an opening sentence that carries each paragraph's claim, an occasional pull quote, a table or list where items are truly parallel. A section of 400 to 600 words of good prose is fine. A wall with no entry points is not.
+**Prose and visuals work together.** Where the content is reasoning or nuance, write crisp paragraphs of 2 to 4 sentences that move from claim to reason to consequence. Whenever a reader would have to hold a spatial structure, sequence, or trade-off in their head from prose alone, pair the text with a diagram (`.split.wide` works great for keeping the picture beside the explanation) or pull the core intuition into a `.callout` box. Give longer prose runs clear entry points: a takeaway heading, a strong opening sentence, a callout, a pull quote, or a table. Never leave a wall of text with no visual anchor.
 
 **Say why it matters** in the dek or the first paragraph: one to three lines on what to do, build or believe differently, naming the audience. Never inflate it, and keep the numbers and caveats in the summary.
 

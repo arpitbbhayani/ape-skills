@@ -18,19 +18,19 @@ From code or a repository: read the actual files, trace the real call path, cite
 
 Bare topic with no source: search the web for 2 to 3 authoritative sources first; cite them. When two sources disagree, say so.
 
-## Default ingredients (use what this source needs; skip the rest)
+## Default ingredients (use what this source needs; skip or remix the rest)
 1. **Header.** H1 states the claim in plain words, dek, optional fact strip (2 to 4 exact numbers). The top bar carries type and subject.
-2. **Lead figure** (optional). One iconic picture of the idea at rest. 2 to 3 elements. Skip it when the idea has no shape.
-3. **The idea in one row.** Recap strip (`.recap`), 3 to 5 boxes: the whole mechanism in order. The page unpacks each box.
-4. **Before you read.** Concept cards (3 to 6) when the prerequisites need a picture, a `dl.terms` glossary when a line each is enough, or both. Cover: what the thing is for, each jargon term, any assumed mechanism.
-5. **How it works.** One section per part or step. Heading states the takeaway. Say it in the clearer medium: a figure for sequence or structure (stepper for sequences, diagram for structure) with a `.cue` line before it, and paragraphs for the reasoning around it.
-6. **The hard part.** Live figure when a parameter changes the outcome (cache size vs hit rate, load factor vs probe length, timeout vs failure). Real computation, rules shown, result in prose, frozen snapshots.
-7. **Trade-offs.** `table.matrix` or small multiples: what you gain, what you pay, when it breaks.
-8. **Common mistakes** (optional). Wrong picture next to right picture (`.vs`, see `patterns/small-multiples.md`).
+2. **Lead figure** (optional). One iconic picture of the core mental model at a glance. Skip it only when the idea has no visual shape.
+3. **The idea in one row.** Recap strip (`.recap`), 3 to 5 boxes, or a visual overview: the whole mechanism in order. The page unpacks each part.
+4. **Before you read.** Concept cards (`.concepts`) when prerequisites need a picture, a `dl.terms` glossary when a line each is enough, or a `.callout` mental-model box. Cover: what the thing is for, each jargon term, any assumed mechanism.
+5. **How it works.** One section per part or step. Heading states the takeaway. Lead with the visual (stepper, diagram, sequence, small multiples, annotated code, or a `.split.wide` pairing a sticky diagram with short prose beside it), and use tight paragraphs and `.callout` boxes for the reasoning and key invariants.
+6. **The hard part.** Live figure / interactive sandbox when a parameter or trade-off changes the outcome (cache size vs hit rate, load factor vs probe length, timeout vs failure). Real computation, rules and key outcomes readable in text without clicking.
+7. **Trade-offs.** `table.matrix`, small multiples, or a chart: what you gain, what you pay, when it breaks.
+8. **Common mistakes** (optional). Wrong picture next to right picture (`.vs`, see `patterns/small-multiples.md`) or a `.callout.warn` / `.callout.fault` gotcha card.
 9. **Takeaways** (optional). Up to three unordered lines (`ol.take`), only if they say something the recap strip and the body have not. Say they are this page's if the source states none.
 10. **Sources.** Links, and a note on what is background or toy model rather than sourced.
 
-Merge, drop or reorder to fit. A small concept may need only: header, recap, one stepper, sources. Do not pad.
+Merge, drop or reorder to fit. A small concept may need only: header, lead visual, one stepper or `.split` walkthrough, sources. Do not pad.
 
 ## Carry one example through the page
 Pick one concrete input before drawing anything: one request, one key, one sentence, one row. Use it, with the same names and values, in the lead, in every stepper and figure, in the pseudocode and in the worked number. A reader who watches a single thing move through the whole mechanism can retell it; a reader shown a fresh example per figure has to start over each time. If the source has its own example, use that one. Say once that the values are illustrative when they are.

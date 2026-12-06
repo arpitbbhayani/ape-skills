@@ -13,17 +13,17 @@ Open with one line that starts "Ape is" and says what you are about to do for th
 
 ## Principles
 
-1. **Right medium for each point.** A figure for what has shape, sequence, quantity or contrast. Paragraphs for reasoning, argument, rationale and nuance. A table for several things compared on the same dimensions. Code for anything exact. Neither figures nor prose is the default: an essay may have one figure or none, a mechanism-heavy post may have ten. A figure that restates the paragraph beside it is decoration; a mechanism told in three paragraphs where a stepper would do under-uses the page.
-2. **Shape follows the source.** There is no fixed section list. Choose the structure from what this source is, and never copy another page's headings or order. A short source gets a short page.
-3. **Draw the mechanism, not the name.** Show what moves, in what order, and what it triggers. Arrows carry verbs. One idea per figure. Carry one concrete example (one request, one key, one sentence) through every figure and code block, so each continues the last.
+1. **Visual-first for understanding, right medium for each point.** If a mechanism, structure, sequence, contrast, quantity or spatial relationship can be *seen*, show it — a diagram, stepper, interactive sandbox, annotated visual, small multiples or side-by-side `.split` (visual beside prose). Use prose for reasoning, nuance and argument; tables for structured comparison; code for exactness. There is no cap on figures and no quota either: a mechanism-heavy explainer can have a visual in every section; a pure essay may have one or none. Cut visuals that merely repeat prose; cut prose that merely narrates what a clear diagram can show at a glance.
+2. **Shape and visuals follow the topic, not a fixed template.** There is no fixed section list, no mandatory diagram style, and no closed list of highlight boxes. Pick the visual metaphor, layout and components that make *this* topic click — flowcharts, spatial drawings, rings, curves, heatmaps, sequence diagrams, annotated code, live simulations, side-by-side splits, or bespoke callout cards. Never copy another page's headings or order. A short source gets a short page.
+3. **Draw the mechanism, not the name.** Show what moves, in what order, and what it triggers. Arrows carry verbs. One clear idea per figure. Carry one concrete example (one request, one key, one sentence) through every figure and code block, so each continues the last.
 4. **State in shape, not colour alone.** Solid, dashed, crossed, hollow. Colour backs it up.
-5. **Honest.** Facts trace to a source. Assumptions, proposals, toy models and estimates are said to be so, in plain words, where they are stated. Unknowns are left blank or called not decided. The page carries no label chips for any of this (no "TBD", "assumption", "drafter"); the gaps report in chat lists them. Nothing is invented to make a page look complete: no numbers, owners, dates or benchmarks.
+5. **Honest.** Facts trace to a source. Assumptions, proposals, toy models and estimates are said to be so, in plain words, where they are stated. Unknowns are left blank or called not decided. Never use placeholder text like "TBD" or invent numbers, owners, dates or benchmarks to make a page look complete; list open gaps in the gaps report in chat.
 6. **Never claim more than the source.** Each heading, dek and caption is backed by a source sentence. Counts, scope ("every", "all"), completion and causes are the usual overreach. Derived numbers are said to be derived. Your own grouping, naming, counting and inference is not the source: say once that it is this page's.
-7. **Prerequisites are first-class.** What a newcomer needs and the source assumes is defined at the point of use: a term links to its glossary entry and shows the definition on hover, and a concept that needs a picture gets a concept card early.
-8. **Readable without clicking.** Printed or skimmed, the full story is there. Interaction adds depth; it never holds the only copy of a step or result. A hover card only repeats text that is on the page.
-11. **One line of thought.** The page reads in the order a person comes to understand the thing: why it matters, what it is in one concrete case, how it works, what follows from it, what is still open. Each section opens by picking up what the last one left, and anything defined or argued elsewhere on the page is one link away.
-9. **Decision first, for documents that ask for one.** A reviewer who reads only the top knows what is being asked. When you explain someone else's piece to a reader who has a decision to make, the author's argument still leads; what it means for the reader's decision comes last and is said to be your reading.
-10. **Quiet labels.** The top bar is the only eyebrow: one small-caps line with type, subject and context. No kicker above the title, no label or number above a heading, no tag above a card. Every other label is sentence case. Number only where order is real: steps, phases, a ranked list.
+7. **Prerequisites are first-class.** What a newcomer needs and the source assumes is defined at the point of use: a term links to its glossary entry and shows the definition on hover, and a concept that needs a picture gets a concept card or visual callout early.
+8. **Readable without clicking.** Printed or skimmed, the full story is there. Interaction adds depth and intuition; it never hides the only copy of a conclusion. A hover card only repeats text that is on the page.
+9. **One line of thought.** The page reads in the order a person comes to understand the thing: why it matters, what it is in one concrete case, how it works, what follows from it, what is still open. Each section opens by picking up what the last one left, and anything defined or argued elsewhere on the page is one link away.
+10. **Decision first, for documents that ask for one.** A reviewer who reads only the top knows what is being asked. When you explain someone else's piece to a reader who has a decision to make, the author's argument still leads; what it means for the reader's decision comes last and is said to be your reading.
+11. **Clean, scannable hierarchy.** Keep chrome quiet so the ideas and visuals lead. The top bar carries type, subject and context; headings state takeaways; callouts (`.callout`) and quiet badges (`.badge`, e.g. "Key insight", "Invariant", "Gotcha") are fine when they help a reader scan and retain an idea — avoid decorative clutter, fake urgency, or redundant kickers. Number only where order is real: steps, phases, a ranked list.
 
 ## Pick the type from what you were given
 
@@ -50,9 +50,9 @@ Read the recipe for your type and `components.md` every time. Read the others wh
 |---|---|
 | `recipes/<type>.md` | always: what to extract and the usual ingredients for this type |
 | `components.md` | always: markup for every component, plus fonts, colour, spacing and motion |
-| `figures.md` | drawing any figure: grammar, vocabulary, architecture levels |
-| `patterns/README.md`, then one file in `patterns/` | you are drawing one of: `stepper`, `live` figure, `charts` (bars, dot plot, line via `chart.py`), annotated `code` and diffs, `small-multiples` and wrong-next-to-right, `token-row`, `pipeline`, `sequence`, `tree`, `memory-layout`, `flowchart`, `state-machine`, `timeline`, `schema`, `motion`, `wireframe`, `event-strip` |
-| `system-diagrams.md` | any architecture or system diagram: the six components, the lane layout, the `diagram.py` generator |
+| `figures.md` | drawing any figure: principles, visual clarity, SVG/Canvas tips, optional vocabulary |
+| `patterns/README.md`, then one file in `patterns/` | optional copy-paste starting points for common visuals: `stepper`, `live` figure, `charts` (`chart.py`), annotated `code` and diffs, `small-multiples`, `token-row`, `pipeline`, `sequence`, `tree`, `memory-layout`, `flowchart`, `state-machine`, `timeline`, `schema`, `motion`, `wireframe`, `event-strip` |
+| `system-diagrams.md` | optional icon kit and `diagram.py` generator for software architecture diagrams (use when it fits; custom diagrams are fine too) |
 | `claim-ledger.md` | the page has numbers, results, timestamps or comparisons |
 | `pseudocode.md` | showing algorithm or request-path logic that is not real code, or the user asks only for pseudocode |
 | `poke-holes.md` | before delivering, every page |
@@ -113,14 +113,16 @@ Gaps:     <blanks and assumptions so far>
 ```
 Headings state the takeaway ("Recovery needed the thing that was down"), not the topic ("Deadlock"). Section N+1 answers what N leaves open. Order them as one line of thought: why, the thing in one concrete case, how it works, what follows, what is open. Write the first sentence of each section as the hand-off from the one before ("That is the rule. This is where it runs."), and plan the links: which terms get a glossary entry, and where a later section should point back to an earlier one.
 
-Count the figures against the sections. Most pages want a figure in a third to a half of their sections. Above two thirds, justify each one or cut it; `verify.sh` prints a note above 70 percent. Zero figures is right for an essay or a pure argument.
+Check every section for visual leverage: whenever a reader would otherwise have to build a mental picture from prose alone, give them the picture (or pair it side-by-side with short prose in `.split`). Use as many visuals as genuinely clarify the topic — there is no figure cap. Only skip visuals where pure prose, a table or a quote is clearer.
 
-| The content is | Carry it with |
+| The content is | Carry it with (starting points, not a closed list) |
 |---|---|
-| a sequence of causes or a request flow | **Stepper** |
-| a parameter that decides the outcome | **Live figure** plus frozen snapshots |
+| a visual that needs prose right beside it | **Side-by-side split** (`.split.wide`, add `.sticky` on the visual so it stays in view while reading) |
+| a key intuition, invariant, gotcha or mini-summary | **Callout / highlight box** (`.callout`, with `.flow`, `.ok`, `.warn`, `.fault`, plus optional diagram or `.badge`) |
+| a sequence of causes or a request flow | **Stepper**, classic **sequence diagram**, or animated flow |
+| a parameter or trade-off that decides the outcome | **Live figure** / interactive sandbox (with key takeaways readable without clicking) |
 | durations | **Timeline** with dimension lines |
-| structure, parts, architecture | **Diagram** (system components, boundaries, verbs on arrows) |
+| structure, parts, architecture, spatial/geometric relationships | **Diagram** (custom SVG, Canvas, or `diagram.py` system components — whatever fits the mental model) |
 | options compared | **Options matrix** (same criteria for every option) |
 | a screen a person will use, not built yet | **Wireframe** (layout and content; the caption names the calls behind it) |
 | a risk or rule understood only by following events, with and without the fix | **Event strip** (the same three or four events told twice) |
@@ -130,18 +132,18 @@ Count the figures against the sections. Most pages want a figure in a third to a
 | phases of a plan | **Phases** with exit gates |
 | risks | **Risk table** with mitigations |
 | a number that matters | **Fact strip** plus a picture of what it measures |
-| several measured values | **Chart** from `chart.py`: bars for size, a dot plot for close values, a line for a trend |
+| several measured values or a distribution | **Chart** (`chart.py` or custom SVG/Canvas: bars, dot plot, line, heatmap, curve, histogram) |
 | the same thing in several cases | **Small multiples** |
 | a common wrong belief | **Wrong picture next to right** |
 | the few lines of code that matter | **Annotated code**, or a short **diff** for a change |
 | an unfamiliar term | **Term link** with a hover definition and a glossary entry; a **concept card** if it needs a picture |
 | something already explained elsewhere on the page | **Link** to its section or figure (the hover card previews it) |
-| an argument, opinion or story | prose, a claims table or a short quote; usually no figure |
+| an argument, opinion or story | prose, a callout, a claims table or a short quote |
 | a procedure with exact commands | **Code block**, kept verbatim |
 
 ### 4. Write
 1. Copy `reference/skeleton.html` to `<name>.src.html`. Set `ape-type`. Leave `{{BASE_CSS}}` and `{{RUNTIME_JS}}` untouched. The fact strip and lead figure are commented out: enable them only if the page needs them. Delete every other comment in the skeleton when you are done; they are instructions to you. Keep `<title>` short (it names the tab) and let the H1 state the claim. `<nav class="contents">` becomes a list of your section headings on pages with four or more sections.
-2. Fill it with the components in `components.md`. Draw SVG per `figures.md`; generate architecture diagrams with `diagram.py` and charts with `chart.py`. Keep any generator script next to the page so a later edit regenerates the figure.
+2. Fill it with the components in `components.md` — and feel free to add a small page-scoped `<style>` block (built on the `--paper`, `--surface`, `--ink`, `--line`, `--flow`, `--ok`, `--warn`, `--fault` tokens so light and dark themes both work) whenever a topic benefits from a custom visual layout or highlight box. Draw SVG or Canvas per `figures.md`; `diagram.py` and `chart.py` are optional helpers when they save time. Keep any generator script next to the page so a later edit regenerates the figure.
 3. A throwaway script is fine for repetitive SVG. The final file is plain static HTML with authored words in the HTML, not in strings that scripts build. The status line of a live figure is the one exception.
 
 Every page has a top bar line (type · subject · context), an H1 that states the claim, a dek that says why it matters and to whom, and a Sources section that credits and links. Everything else is chosen for this source.
@@ -151,7 +153,7 @@ Every page has a top bar line (type · subject · context), an H1 that states th
 python3 <skill>/reference/build.py page.src.html     # writes page.html next to it
 bash    <skill>/reference/verify.sh page.html        # must end with OK
 ```
-`verify.sh` prints a note, never a failure, for a `<style>` block of your own and for a status-block value that runs long. It exits non-zero on: a number on the page that is missing from the ledger's value column, marked dropped, or carrying a different unit (when `page.ledger.md` exists); leftover placeholders; missing alt text or captions; eyebrow labels; em or en dashes; literal hex colours; duplicate ids; a stepper with no visible step list; a live figure without its rules and snapshots; unembedded fonts; and more than 4,500 words of prose (6,500 for `design` and `sysdesign`; figure labels are not counted). Over the limit means split the document, not trim the caveats; for a design doc, split it into a decision doc and a linked reference doc as `recipes/design-doc.md` describes. Everything about shape prints as a `note:` for you to judge and is never a failure.
+`verify.sh` checks factual honesty and structural integrity. It exits non-zero only on real defects: a number on the page that is missing from the ledger's value column, marked dropped, or carrying a different unit (when `page.ledger.md` exists); leftover `{{` placeholders; missing alt text or captions; broken `#id` links or duplicate ids; literal "TBD" placeholders; unembedded fonts; and prose over the word limit (4,500 words, or 6,500 for `design` and `sysdesign`; figure labels are not counted). Style and shape checks (like extra `<style>`, literal hex colours in custom visuals, or `.live`/`.stepper` print fallbacks) are advisory `note:` messages for you to judge, never hard failures.
 
 A passing `verify.sh` means the page is well formed. It does not mean the page is right: in test runs it passed pages whose cold read then found wrong statements. The review below is where those are caught.
 
@@ -192,8 +194,8 @@ Close with: the output path, the final spine, who you wrote it for, the cold rea
 
 Read `reference/writing.md` before you write; it has the rules with examples. In short:
 
-- Plain words, active voice, present tense. One term per concept. Numbers over adjectives. **No em dashes or en dashes in page text.**
-- Prose is a first-class medium: reasoning goes in paragraphs of 2 to 5 sentences, never in bullet fragments. Bullets are for parallel items.
+- Plain words, active voice, present tense. One term per concept. Numbers over adjectives.
+- Keep prose tight and visual-friendly: 2 to 4 sentences per paragraph for reasoning, paired with diagrams, callouts, or `.split` layouts instead of long walls of text. Bullets are for parallel items.
 - The dek or first paragraph says why it matters, and to whom.
 - Say it in plain words first, then name the term.
 - Short sentences that each state one fact, especially around a risk or a rule.
@@ -204,22 +206,21 @@ Read `reference/writing.md` before you write; it has the rules with examples. In
 - State what is undecided and unmeasured as plainly as what is decided.
 - Analogies map mechanisms, not vocabulary, and say where they break.
 
-## Never
+## Avoid
 
-Gradients, shadows, glow, background shapes or tinted bands of your own (the header wash and grey geometry, card lift, section rules and decision tint in `base.css` are the page's only ones, and the inside of a figure stays flat), glassmorphism, emoji or clip-art markers, mascots, violet or fuchsia accents, accent bars on rounded cards, nested cards, numbered topics, centred-everything layouts, fixed or floating elements over content, a TL;DR that restates the dek, takeaways that repeat the body, an empty section heading, a heading reused from an example.
+Visual noise that gets in the way of understanding: gratuitous glassmorphism, neon glow, decorative mascots, illegible low-contrast text, fixed or floating elements that cover content (Slashdocs resizes the page for comment panes), overriding `html`/`body` background or `.slashdocs-heading-link`, a TL;DR that merely repeats the dek, an empty section heading, or a heading copied from an example. Keep custom CSS grounded in the `base.css` tokens so both light and dark modes stay crisp.
 
 ## Before you deliver
 
-`verify.sh` covers the mechanical rules. These it cannot check:
+`verify.sh` covers the mechanical and ledger rules. These it cannot check:
 
 - [ ] The first screen says what this is and why it matters, at the depth the stated reader needs
 - [ ] Headings are takeaways, specific to this source
-- [ ] Every figure shows shape, sequence, quantity or contrast that prose could not; reasoning is in paragraphs, not bullets or labels
-- [ ] Every number is sourced, derived or proposed; assumptions are said in a sentence; unknowns are blank or "not decided"; no tag or chip such as TBD, assumption or drafter is on the page
-- [ ] Architecture diagrams use the system components, not plain boxes
+- [ ] Every mechanism, structure, sequence or contrast that benefits from a visual actually has one — and visuals clarify rather than decorate
+- [ ] Every number is sourced, derived or proposed; assumptions are said plainly; unknowns are blank or "not decided" (never "TBD")
 - [ ] A design doc shows the thing in use (worked example, cases, screens) before it explains the mechanism, and every choice states its cost
 - [ ] One concrete example runs through the figures and code, where there is a mechanism to trace
 - [ ] Everything that is your inference, grouping or count is said to be yours, not presented as the source's
-- [ ] Holes poked, prose tightened, screenshot slices read, every stepper checked with `FILM=1`
+- [ ] Holes poked, prose tightened, screenshot slices read (light, dark, phone), every stepper checked with `FILM=1`
 - [ ] The cold reader's retelling matches the spine's Answer, and its findings are fixed or listed
 - [ ] Gaps report delivered

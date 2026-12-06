@@ -1,13 +1,15 @@
 # Components and look
 
-The markup for every component and the visual rules behind them. All CSS and JS ship in `reference/` (`base.css`, `runtime.js`) and are injected by `build.py`. Use these classes and the colour tokens only; never literal hex, and never an inline `margin` or `padding` on a block. The larger components have a full, tested snippet in `patterns/` (named below); for the rest, grep the class name in `examples/*.src.html`.
+The ready-made component kit and design tokens shipped in `reference/` (`base.css`, `runtime.js`) and injected by `build.py`. **Treat these as building blocks, not a closed whitelist:** prefer the shared classes and CSS tokens (`--paper`, `--surface`, `--sunk`, `--ink`, `--ink-2`, `--muted`, `--line`, `--flow`, `--ok`, `--warn`, `--fault`, `--hl`) so light and dark themes stay harmonious, and add a small page-scoped `<style>` block whenever a topic benefits from a custom visual layout, highlight box, or interactive widget. The larger components have tested snippets in `patterns/`; for the rest, grep the class name in `examples/*.src.html`.
 
 ## Components
 
 ### Everywhere
 - **Fact strip** `.facts > .fact > b + span`. `b.f` fault, `b.w` warn. Numbers from the source or labelled "proposed" / "derived".
 - **Cue** `<p class="cue" data-l="Watch"><span>what to watch</span></p>` before every stepper, live figure and timeline. Renders "Watch: ..." as a plain lead-in, not a pill. `data-l="Try"` for live ones. One `<span>` for the text.
-- **No inline labels.** A page carries no tag or chip after a sentence: no "assumption", "drafter", "our reading", "derived" or "TBD" marker. What is not the source's own statement is said in plain words where it matters, once: a sentence ("the notes do not say; this page assumes workers are shared"), a figure caption, or a "From" column in a table. Status chips (`Draft`, `Open`, `Proposed`) are states, not labels, and stay.
+- **Side-by-side visual + prose** `<div class="split wide">` (add `.flip` to put prose on the left and visual on the right; add `.sticky` on the visual child so the diagram stays pinned while scrolling through the explanation beside it; wrap multi-paragraph text in `<div class="prose">`). Stacks cleanly on narrow screens.
+- **Callout / highlight box** `<div class="callout">` (variants: `.callout.flow`, `.callout.ok`, `.callout.warn`, `.callout.fault`) with an optional bold lead `<b>Key intuition</b>` or `<h4>...</h4>`, short text, equation, or embedded mini-SVG. Use freely for mental models, invariants, gotchas, or visual takeaways — or style a bespoke callout using the design tokens when a topic needs one.
+- **Scannable badge** `<span class="badge">` (variants: `.flow`, `.ok`, `.warn`, `.fault`) for quiet comprehension cues like "Key insight", "Mental model", "Invariant", or "Gotcha". Do not use badges to paper over unknowns (never "TBD") — state assumptions and unknowns plainly.
 - **Unknowns are blank.** A slot with no answer (a status-block value, an owner, a date, a table cell) is left empty. In a sentence, say it in plain words ("not decided", "not measured"). Never write a plausible value, and never a placeholder word such as TBD. If blanks need explaining, say once near the top that a blank means not decided yet.
 - **Missing information** `<p class="missing">Why X: not stated in the source.</p>`.
 - **Term with a hover definition** `<a class="term" href="#t-backoff">exponential backoff</a>`, pointing at a glossary entry `<dt id="t-backoff">` in a `dl.terms`. Hovering or focusing the word shows a small card with the term and its definition; clicking goes to the entry; print and a phone get the glossary. Link a term at its first use in each section, not every time, and only terms this reader may not know. Every entry is one or two plain sentences and says nothing the page does not also say in the glossary: the card is a copy, never the only place. On a page that uses these, the glossary can sit near the end under "Terms", because the definition is at the point of use.
@@ -28,10 +30,10 @@ The markup for every component and the visual rules behind them. All CSS and JS 
 
 ### Explainer kit
 - **Recap strip** `ol.recap.wide > li[data-k=fault|warn|ok] > b + text` (`b` is a sentence-case role name with a coloured square). Three to six boxes; the columns size themselves. Leave `data-k` off for a neutral step, as in a method or a process. End-of-page variant pins actions with `.fix` and `.fix.none`.
-- **Concept cards** `.concepts.wide > .concept > svg + h4 + p [+ span.note]` (mini diagram, at most 4 shapes and one verb). Add `<span class="note">General background, not from the source.</span>` to anything not from the source.
+- **Concept cards** `.concepts.wide > .concept > svg + h4 + p [+ span.note]` (mini diagram showing how the concept behaves). Add `<span class="note">General background, not from the source.</span>` to anything not from the source.
 - **Terms** `dl.terms.wide > div > dt + dd`.
 - **Stepper** `figure.fig.stepper.wide#id` with `.stage > svg`, `ol.cap > li > strong + span`, `figcaption`. `data-s="n"` visible from step n; `data-at="a b"` only at those steps. Controls, and a filmstrip of every step for print, are generated. Full snippet and rules in `patterns/stepper.md`.
-- **Live figure** `.live > .panel (label > span.read > output + small, input[type=range]; .meters > span > b[data-out]; .status) + .fig-scroll > svg`, wired with `apeLive()` from the runtime. Requires `.toyrules` stating every rule, a computed result in prose, `.snaps > .snap.good|.bad > h4 + span.v + svg` frozen outcomes from the same model, and a caption saying it is a model. Full snippet, the wiring and how to check the model in `patterns/live.md`.
+- **Live figure** `.live > .panel (label > span.read > output + small, input[type=range]; .meters > span > b[data-out]; .status) + .fig-scroll > svg` (or `<canvas>`), wired with `apeLive()` or custom JS. State the model's rules and key takeaways in visible text (`.toyrules` and `.snaps` are recommended when frozen outcome comparisons help a reader who does not drag sliders). Full snippet and wiring in `patterns/live.md`.
 - **Timeline** one axis, bars per thing, dashed event verticals, `.dim` dimension lines.
 - **Before/after** `.ba > .row > h4 + .cell.before + .cell.after`.
 
@@ -65,9 +67,9 @@ The markup for every component and the visual rules behind them. All CSS and JS 
 - a faint green tint in the corner of the decision block, and a gradient on the summary's top rule;
 - the big numbers in the fact strip run from ink into the accent (fault and warn numbers keep their flat colour).
 
-They come from the tokens `--wash-a`, `--wash-b`, `--lift`, `--shadow`, `--geo-a`, `--geo-b` and `--geo-o`, set per theme, and print without them. None carries meaning. Do not add a gradient, shadow, glow, background shape or tinted band of your own, do not tint a section, and keep the inside of a figure flat: an SVG has no gradients or shadows, because there colour and shape carry state.
+They come from the tokens `--wash-a`, `--wash-b`, `--lift`, `--shadow`, `--geo-a`, `--geo-b` and `--geo-o`, set per theme, and print without them. Keep custom styling grounded in the `base.css` tokens so light and dark themes both look intentional, and avoid decorative clutter (neon glow, glassmorphism, heavy drop shadows inside diagrams).
 
-**System diagrams use the system components.** Databases are the cylinder icon, brokers are a pipe, services and async processors are rounded rectangles (the processor has a clock mark), people are a stick figure, and S3, CDNs and other outside clouds are a cloud. Lay them out in left-to-right lanes with column headers, dotted connectors and one idea per diagram. See `reference/system-diagrams.md`; generate with `reference/diagram.py`.
+**System diagrams.** `reference/system-diagrams.md` and `reference/diagram.py` provide a ready-made kit (cylinder DB, pipe broker, cloud, stick figure, rounded-rect service, clock worker in left-to-right lanes). Use it when it fits; custom diagrams are equally welcome when another visual metaphor explains the system better.
 
 **Phone.** Plain tables stack into one card per row. Wide figures and the options matrix scroll sideways and say so; figure text never shrinks below about 13px. Put what the reader most needs in the first column of a table and the left of a figure.
 

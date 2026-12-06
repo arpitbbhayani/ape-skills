@@ -579,3 +579,28 @@ a.term:hover,a.term:focus-visible{text-decoration-color:var(--ink);background:va
 .popcard[hidden]{display:none}
 @media print{.popcard{display:none}a.term{text-decoration:none}}
 
+/* ---------- visual-first layouts: side-by-side visual + prose, flexible callout boxes, scannable badges ---------- */
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:var(--s4);align-items:start}
+.split.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.split>*{min-width:0}
+.split>.sticky{position:sticky;top:2rem}
+.split .prose>*+*{margin-top:var(--s3)}
+.split figure.fig .fig-scroll>svg{min-width:0}
+@media (max-width:56rem){.split,.split.flip{grid-template-columns:1fr}.split>.sticky{position:static}}
+@media print{.split>.sticky{position:static}}
+
+.callout{border:1px solid var(--line-2);border-left:4px solid var(--flow);border-radius:12px;padding:1.15rem 1.35rem;background:var(--surface);color:var(--ink-2);font-size:.97rem;line-height:1.6}
+.callout>b:first-child,.callout>h4:first-child{display:block;font:600 1rem/1.3 var(--sans);color:var(--ink);margin-bottom:.45rem}
+.callout>*+*{margin-top:.6rem}
+.callout.flow{border-left-color:var(--flow);background:color-mix(in srgb,var(--flow-soft) 45%,var(--surface))}
+.callout.ok{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok-soft) 45%,var(--surface))}
+.callout.warn{border-left-color:var(--warn);background:color-mix(in srgb,var(--warn-soft) 45%,var(--surface))}
+.callout.fault{border-left-color:var(--fault);background:color-mix(in srgb,var(--fault-soft) 45%,var(--surface))}
+.callout svg{width:100%;height:auto;display:block}
+
+.badge{display:inline-flex;align-items:center;gap:.35rem;font:600 .74rem/1 var(--mono);letter-spacing:.03em;padding:.26rem .55rem;border-radius:6px;background:var(--sunk);color:var(--ink-2);border:1px solid var(--line-2);vertical-align:middle}
+.badge.flow{background:var(--flow-soft);color:var(--flow);border-color:color-mix(in srgb,var(--flow) 35%,transparent)}
+.badge.ok{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.badge.fault{background:var(--fault-soft);color:var(--fault);border-color:color-mix(in srgb,var(--fault) 35%,transparent)}
+
