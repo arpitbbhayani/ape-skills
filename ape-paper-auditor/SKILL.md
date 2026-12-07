@@ -1,6 +1,6 @@
 ---
 name: ape-paper-auditor
-description: Audits a research paper as a database-conference reviewer would (VLDB/PVLDB, SIGMOD, ICDE, CIDR and their workshops) and predicts whether it gets accepted, with the reasons for and against, each tied to evidence in the paper. Checks venue rules and desk-reject risks, novelty against verified prior work, evaluation rigor, soundness, presentation and reproducibility, and, when the code is available, whether the numbers come from what the paper says they come from. Trigger on "ape paper auditor", "/ape-paper-auditor", "ape vldb", "is this paper VLDB worthy", "would this get into SIGMOD/VLDB/ICDE", "review my database paper", "audit this paper before submission", or any request to judge a systems or data-management paper's acceptance chances. Not for writing or rewriting the paper (it audits, it does not edit). Requires the `reference/` directory next to this file.
+description: Audits a systems or data-management research paper as a conference reviewer would — built for database venues (VLDB/PVLDB, SIGMOD, ICDE, CIDR and their workshops) and adaptable to adjacent systems/CS venues (OSDI, SOSP, EuroSys, NSDI, MLSys) — and predicts whether it gets accepted, with evidence-backed reasons for and against. Checks venue rules and desk-reject risks, novelty against verified prior work, evaluation rigor, soundness, presentation and reproducibility, and, when code is available, traces headline numbers to their source. Trigger on "ape paper auditor", "/ape-paper-auditor", "ape vldb", "is this paper VLDB worthy", "would this get into SIGMOD/VLDB/ICDE/OSDI/SOSP", "review my paper", "audit this paper before submission", or any request to judge a systems or data-management paper's acceptance chances. Not for writing or rewriting the paper (it audits, it does not edit). Requires the `reference/` directory next to this file.
 ---
 
 # Paper Audit Skill
@@ -11,16 +11,16 @@ Priorities, in order: **evidence, then calibration, then helpfulness.** A flatte
 
 ## Activation
 
-At the start of every response where this skill is used, output this line first:
+At the start of every chat response where this skill is used, output this line first (omit it from saved report files):
 `USING ape-paper-auditor SKILL — <what it is doing right now, for example "checking PVLDB rules and reading the paper">`
 
 ## Ground rules
 
-- **Read the whole paper before judging.** Every page, every figure and table. Render the PDF pages and look at them (for example with `pdftoppm -png` or an image-capable PDF reader); clipped tables and unreadable plots are only visible there. If visual rendering is unavailable in the environment, record "visual layout not verified" in the report's `Not verified` section.
+- **Read the whole paper before judging.** Every page, every figure and table. Visually inspect the PDF pages (using an image-capable PDF reader or `pdftoppm -png`); clipped tables and unreadable plots are only visible there. If visual rendering is unavailable in the environment, record "visual layout not verified" in the report's `Not verified` section.
 - **Every finding cites its location** (section, page, figure, table, or file and line when code is available) and says what was observed, not what is suspected.
 - **Never state a venue rule, deadline, acceptance rate or citation detail from memory.** Look it up now or mark it unverified. `reference/venues.md` holds a dated snapshot and says what to check.
 - **Never assert that something is novel or not novel without a search.** Name the specific prior work and what it already does.
-- **Keep the paper private.** Web queries contain only public titles, author names of published work and technical terms. Never paste the paper's title, author, system name or text into a search or an external service.
+- **Keep unpublished papers private.** For confidential or pre-submission manuscripts, web queries contain only public titles, author names of published work and technical terms—never paste the paper's title, author, system name, text, or identifying repository URLs into a search or external fetch (privacy takes precedence over checking repo reachability; log skipped URLs under `Not verified`). Public, already-published papers may have their public links checked.
 - **Separate what was verified from what was not.** If the code was not available, say that the numbers were taken on trust.
 - **Do not edit the paper** and do not soften a finding because the fix is expensive. State the fix and its cost.
 
@@ -33,7 +33,7 @@ Run the steps in order. Steps 3 to 7 each produce findings; step 8 turns finding
 Find out, from the request or the paper, and ask once if missing:
 
 - **Venue and track** (for example PVLDB research track, SIGMOD industry track). If none is given, audit against the PVLDB research track and say so, then recommend the best-fitting venue in the report. If the target is an adjacent systems or CS venue (for example OSDI, SOSP, EuroSys, NSDI, MLSys), still run the full workflow, fetch that venue's rules, and mark database-only completeness checks in `reference/evaluation-audit.md` as `not applicable` where they do not apply.
-- **Paper source**: PDF, LaTeX, or both.
+- **Paper source**: PDF, LaTeX, Markdown/text draft, or a combination. For early Markdown/text drafts, mark LaTeX template/formatting checks `not applicable (early draft)` unless the user explicitly asks for submission-readiness desk-reject checks.
 - **Artifacts**: repository, benchmark scripts, raw results. Their presence turns step 6 from a reading exercise into a check.
 
 ### Execution notes for long audits
@@ -98,7 +98,7 @@ If the user asked only for the verdict, give the verdict, the top three reasons 
 - One strong, well-supported idea beats four partly supported ones. Count the contributions that survive steps 4 to 6, not the ones listed.
 - An honest paper with a modest result can be accepted; an impressive result that a reviewer cannot trust is not.
 - Workshop papers, vision papers and experiment-and-analysis papers are judged on different criteria. If the work fits one of those better, say so in the report; it is useful advice, not a consolation.
-- State the confidence of the verdict (high, medium, low) and what it depends on. A verdict that rests on unverified novelty or untraced numbers is low confidence.
+- State the confidence of the verdict (high, medium, low) and what it depends on. A verdict that *hinges* on unverified novelty or untraced numbers is low confidence; if internal contradictions or soundness errors already seal rejection, untraced numbers do not lower confidence.
 
 ## Uncertainty rule
 

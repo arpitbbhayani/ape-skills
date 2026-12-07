@@ -97,6 +97,14 @@ Apply in order and stop at the first that matches.
 
 Presentation and Reproducibility do not rescue a paper, but at borderline they decide it: at rule 5, Presentation ≤ 2 or Reproducibility ≤ 2 moves the verdict to Likely reject.
 
+### Track adjustments
+
+The rules above target a **main research track**. Adjust them when auditing another track:
+
+- **Industry / applied / systems-overview track:** Deployed significance and operational lessons outweigh algorithmic novelty. Rule 4 becomes `Significance ≥ 4, Soundness ≥ 4, Evaluation ≥ 3, Presentation ≥ 3, Reproducibility ≥ 3` (`Novelty = 3` does not block accept when engineering synthesis and real-world impact are strong); Rule 5 requires `Significance + Soundness ≥ 7` with `Evaluation ≥ 3`.
+- **Experiment-and-analysis track:** Score `Novelty` on the empirical insight rather than a new mechanism; `Evaluation ≥ 4` and `Reproducibility ≥ 4` carry the accept bar.
+- **Vision / short-paper / workshop track:** Small-scale or early evaluation (`Evaluation = 3`, `Reproducibility ≥ 2`) does not block accept when `Novelty ≥ 4` and `Significance ≥ 4`.
+
 These rules predict an outcome; they do not determine one. Reviewer assignment adds variance, which the report expresses as the confidence level and the predicted spread of three reviews.
 
 ## Venue fit
@@ -107,5 +115,6 @@ After the verdict for the target venue, state the best-fitting venue and track f
 - A careful comparison of existing techniques with no new technique → an experiment-and-analysis track.
 - A deployed system with operational lessons → an industry or applied track.
 - A promising mechanism with an early or small-scale evaluation → a vision track, a short-paper venue, or a workshop.
+- Broken core guarantees, unreproducible or fabricated headline numbers, or missing basic evaluation → **not ready for submission** to any venue until the fatal flaws are fixed.
 
 Say what would need to be added for the work to move up to the main research track.

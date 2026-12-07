@@ -26,7 +26,7 @@ After reading the rules, check the paper:
 2. Template and class match; no altered spacing, fonts or margins.
 3. Boilerplate blocks present.
 4. Anonymity: author names, affiliations, acknowledgements, repository URLs, system names tied to an organisation, "our prior work" phrasing, file metadata.
-5. Artifact statement present, and the linked repository reachable by a reviewer (a private repository does not satisfy a public-availability rule).
+5. Artifact statement present, and—for public papers or non-identifying links only—the linked repository is reachable by a reviewer (for confidential manuscripts, do not fetch identifying URLs; log reachability under `Not verified`).
 6. Track fit: compare the paper to the track definitions and name the best-fitting track.
 7. Figures and tables inside the column and page bounds; fonts embedded; readable at print size.
 

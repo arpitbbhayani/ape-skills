@@ -92,10 +92,10 @@ level, venue rules not fetched, experiments not re-run.>
 
 When the user asks only whether the paper would be accepted, reply in the conversation with:
 
-1. The verdict line and confidence.
-2. Top three reasons it could be accepted.
+1. The verdict line and confidence (including `Desk-reject risk (underlying merit: ...)` if F1 applies).
+2. Up to three reasons it could be accepted (fewer if the paper does not earn three).
 3. Top three reasons it could be rejected, each with location and fix.
-4. What would change the verdict.
+4. What would change the verdict (plus a one-line venue/track recommendation if a different track fits better).
 5. What was not verified.
 
 Then offer the full report.
