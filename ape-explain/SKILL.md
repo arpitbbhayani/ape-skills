@@ -13,9 +13,9 @@ Open with one line that starts "Ape is" and says what you are about to do for th
 
 ## Principles
 
-1. **Visual-first for understanding, right medium for each point.** If a mechanism, structure, sequence, contrast, quantity or spatial relationship can be *seen*, show it — a diagram, stepper, interactive sandbox, annotated visual, small multiples or side-by-side `.split` (visual beside prose). Use prose for reasoning, nuance and argument; tables for structured comparison; code for exactness. There is no cap on figures and no quota either: a mechanism-heavy explainer can have a visual in every section; a pure essay may have one or none. Cut visuals that merely repeat prose; cut prose that merely narrates what a clear diagram can show at a glance.
-2. **Shape and visuals follow the topic, not a fixed template.** There is no fixed section list, no mandatory diagram style, and no closed list of highlight boxes. Pick the visual metaphor, layout and components that make *this* topic click — flowcharts, spatial drawings, rings, curves, heatmaps, sequence diagrams, annotated code, live simulations, side-by-side splits, or bespoke callout cards. Never copy another page's headings or order. A short source gets a short page.
-3. **Draw the mechanism, not the name.** Show what moves, in what order, and what it triggers. Arrows carry verbs. One clear idea per figure. Carry one concrete example (one request, one key, one sentence) through every figure and code block, so each continues the last.
+1. **Optimize for understanding, not verbosity.** Shortest path to "aha!" wins. Every sentence, figure and table must make the reader understand faster; cut anything that merely pads, repeats, or sounds thorough. If a mechanism, structure, sequence, contrast, quantity or spatial relationship can be *seen*, show it — a diagram, stepper, interactive sandbox, annotated visual, small multiples or side-by-side `.split` (visual beside prose). Use short prose for reasoning and argument; tables for comparison; code for exactness. Cut visuals that repeat prose; cut prose that narrates what a diagram already shows.
+2. **Shape and visuals follow the topic, not a fixed template.** There is no fixed section list, no mandatory diagram style, and no closed list of highlight boxes. Pick the visual metaphor, layout and components that make *this* topic click — flowcharts, spatial drawings, rings, curves, heatmaps, sequence diagrams, annotated code, live simulations, side-by-side splits, or bespoke callout cards. Never copy another page's headings or order. A short source gets a short page; do not pad to fill a recipe's ingredient list.
+3. **Dead-simple concrete examples, never analogies.** Draw and explain the actual mechanism using one small, concrete input (one request, one key, one sentence, one row) carried through every figure and code block. Show the concrete example *before* the general rule. Never explain X as "like a library / post office / cheque stub" — analogies add a second mental model the reader has to translate and unlearn. Show what moves, in what order, and what it triggers; arrows carry verbs; one clear idea per figure.
 4. **State in shape, not colour alone.** Solid, dashed, crossed, hollow. Colour backs it up.
 5. **Honest.** Facts trace to a source. Assumptions, proposals, toy models and estimates are said to be so, in plain words, where they are stated. Unknowns are left blank or called not decided. Never use placeholder text like "TBD" or invent numbers, owners, dates or benchmarks to make a page look complete; list open gaps in the gaps report in chat.
 6. **Never claim more than the source.** Each heading, dek and caption is backed by a source sentence. Counts, scope ("every", "all"), completion and causes are the usual overreach. Derived numbers are said to be derived. Your own grouping, naming, counting and inference is not the source: say once that it is this page's.
@@ -194,8 +194,11 @@ Close with: the output path, the final spine, who you wrote it for, the cold rea
 
 Read `reference/writing.md` before you write; it has the rules with examples. In short:
 
-- Plain words, active voice, present tense. One term per concept. Numbers over adjectives.
-- Keep prose tight and visual-friendly: 2 to 4 sentences per paragraph for reasoning, paired with diagrams, callouts, or `.split` layouts instead of long walls of text. Bullets are for parallel items.
+- Plain, everyday words, active voice, present tense. One term per concept. Numbers over adjectives.
+- Optimize for understanding, not length: 1 to 3 short sentences per paragraph, paired with diagrams, callouts, or `.split` layouts instead of walls of text. Bullets are for parallel items.
+- Concrete example before the rule: show one tiny real input and output first, then state the general rule in one line.
+- **Concrete examples, never analogies.** Show `Alice sends $20` or `key="user:42"`, never "X is like a notebook / post office / cheque stub."
+- Say it once: never repeat the same point across the dek, recap strip, body paragraph, and figure caption.
 - The dek or first paragraph says why it matters, and to whom.
 - Say it in plain words first, then name the term.
 - Short sentences that each state one fact, especially around a risk or a rule.
@@ -204,7 +207,6 @@ Read `reference/writing.md` before you write; it has the rules with examples. In
 - Restate anything formal in words ("In words: ...") on the running example.
 - Name people, things and times in examples, and keep the names for the whole page.
 - State what is undecided and unmeasured as plainly as what is decided.
-- Analogies map mechanisms, not vocabulary, and say where they break.
 
 ## Avoid
 
@@ -219,6 +221,7 @@ Visual noise that gets in the way of understanding: gratuitous glassmorphism, ne
 - [ ] Every mechanism, structure, sequence or contrast that benefits from a visual actually has one — and visuals clarify rather than decorate
 - [ ] Every number is sourced, derived or proposed; assumptions are said plainly; unknowns are blank or "not decided" (never "TBD")
 - [ ] A design doc shows the thing in use (worked example, cases, screens) before it explains the mechanism, and every choice states its cost
+- [ ] Dead simple: every non-obvious idea leads with a tiny concrete example (never an analogy), and prose is tightened with zero repetition across dek, recap, body, and captions
 - [ ] One concrete example runs through the figures and code, where there is a mechanism to trace
 - [ ] Everything that is your inference, grouping or count is said to be yours, not presented as the source's
 - [ ] Holes poked, prose tightened, screenshot slices read (light, dark, phone), every stepper checked with `FILM=1`

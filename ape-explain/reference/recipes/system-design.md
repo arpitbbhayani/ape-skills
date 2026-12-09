@@ -55,7 +55,7 @@ When the input is a published write-up, most fields below will be empty (require
 | why this option | a matrix or a sentence, not a diagram |
 | how big it gets | the arithmetic, then at most one chart |
 | what breaks | a table |
-Do not draw a diagram for every section. A system design page often has two or three figures and a lot of well-set prose and tables.
+Do not draw a diagram for every section. A system design page often has two or three figures plus tight, direct prose and tables — trace one concrete request (e.g. `POST /notify` for `user_42`) through the architecture rather than describing boxes in the abstract.
 
 ## Honesty
 - Requirements, scale numbers, SLAs and costs the user did not give are stated as assumptions or left blank, never filled in silently.
@@ -66,7 +66,7 @@ Do not draw a diagram for every section. A system design page often has two or t
 - Architecture changes state what is irreversible and what the rollback is, or that none is stated.
 
 ## Balance
-System design pages are as much argument as diagram: the trade-off reasoning, the failure analysis and the migration plan are text-led. Keep two or three figures where shape matters (the architecture, one key flow, current versus target), and let the reasoning around them be written paragraphs, with tables for options and failure modes.
+System design pages are as much argument as diagram: the trade-off reasoning, the failure analysis and the migration plan are text-led. Keep two or three figures where shape matters (the architecture, one key flow, current versus target), and let the reasoning around them be short, direct paragraphs with concrete examples and tables for options and failure modes.
 
 ## Also use
 `reference/poke-holes.md` (scale cliffs and failure modes are the heart of a system design), `reference/pseudocode.md` for request-path logic, `reference/claim-ledger.md` for the back-of-envelope, and `reference/patterns/` for sequence and state-machine patterns.

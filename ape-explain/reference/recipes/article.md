@@ -23,7 +23,7 @@ URL (fetch it, strip navigation and footers), file path, pasted text. For docume
 1. **Header.** H1 states the thesis or the thing documented, in plain words. Dek: why it matters. Topbar: author or site, date, version.
 2. **The piece in one row.** `.recap` of the argument or the workflow (3 to 5 boxes).
 3. **Before you read.** Concept cards and `dl.terms` for what the author assumes.
-4. **Body.** One section per step of the argument or per core task. Write reasoning as paragraphs; draw only what has shape, sequence or contrast: stepper for procedures and flows, diagram for structure, matrix for compared options, code blocks kept verbatim where exact.
+4. **Body.** One section per step of the argument or per core task. Keep prose short and direct — cut the original piece's fluff and analogies, and ground abstract claims in a concrete example (from the source, or a tiny illustrative one labelled as such). Draw only what has shape, sequence or contrast: stepper for procedures and flows, diagram for structure, matrix for compared options, code blocks kept verbatim where exact.
 5. **What the author does not say.** Gaps, caveats, evidence that is asserted not shown. Neutral tone.
 6. **Sources** (the piece, with date, plus anything you added and where it came from). Takeaways only if they say something the body has not.
 

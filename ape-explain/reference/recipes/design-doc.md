@@ -144,7 +144,7 @@ Rules for the split:
 Do the split when you write the spine, not after `verify.sh` fails: a spine with more than about twelve sections, or with three or more sections that are mostly tables and code, is already two documents.
 
 ## Balance
-A design doc is largely reasoning: why now, why this, why not that. Write that as clear paragraphs. Use figures for architecture, flows and phases, tables for options and risks, and prose for the argument that connects them. Do not turn a decision's rationale into bullets of fragments, and do not draw a diagram for every section.
+A design doc is largely reasoning: why now, why this, why not that. Write that as short, direct paragraphs with concrete examples and no filler. Use figures for architecture, flows and phases, tables for options and risks, and prose for the argument that connects them. Do not turn a decision's rationale into bullets of fragments, and do not draw a diagram for every section.
 
 ## Also use
 `reference/poke-holes.md` before delivering: run the design holes (assumptions, scale cliffs, failure modes, rollback, operations, security, cost) and turn them into risks and open questions. `reference/pseudocode.md` for any logic you show that is not real code. `reference/claim-ledger.md` for numeric targets.

@@ -30,10 +30,10 @@ Bare topic with no source: search the web for 2 to 3 authoritative sources first
 9. **Takeaways** (optional). Up to three unordered lines (`ol.take`), only if they say something the recap strip and the body have not. Say they are this page's if the source states none.
 10. **Sources.** Links, and a note on what is background or toy model rather than sourced.
 
-Merge, drop or reorder to fit. A small concept may need only: header, lead visual, one stepper or `.split` walkthrough, sources. Do not pad.
+Merge, drop or reorder to fit. Optimize for the shortest path to understanding, not filling out this list: a small concept may need only a header, one concrete worked example, a visual or stepper, and sources. Do not pad.
 
-## Carry one example through the page
-Pick one concrete input before drawing anything: one request, one key, one sentence, one row. Use it, with the same names and values, in the lead, in every stepper and figure, in the pseudocode and in the worked number. A reader who watches a single thing move through the whole mechanism can retell it; a reader shown a fresh example per figure has to start over each time. If the source has its own example, use that one. Say once that the values are illustrative when they are.
+## Carry one concrete example through the page (never analogies)
+Pick one tiny, concrete input before writing or drawing anything: one request, one key, one sentence, one row. Show what happens to it *first*, before stating any abstract rule, and keep the same names and values in every stepper, figure, pseudocode block and worked number. Never explain a mechanism with an analogy ("like a library / post office / cheque stub"); a real tiny example teaches the actual thing directly in fewer words. If the source has its own example, use that one. Say once that the values are illustrative when they are.
 
 ## Choosing the figure
 | Idea | Figure |

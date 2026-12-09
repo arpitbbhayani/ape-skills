@@ -95,7 +95,9 @@ else:
 
 # ---- advisories: shape & style. Printed, never fatal. The page decides its own visuals and structure. ----
 notes=([ledger_note] if ledger_note else [])+ledger_warns
+soft_limit = 4000 if LONG else 2500
 if 0.9*limit<=words<limit: notes.append("%d words is within 10 percent of the %d limit. Review fixes usually add words; cut now or plan a split." % (words,limit))
+elif words>soft_limit: notes.append("%d words is long for this type (aim under ~%d unless the source truly needs it). Run tighten.md and cut repetition or abstract prose." % (words,soft_limit))
 if p.hex: notes.append("literal hex colours in markup (%s): prefer CSS tokens so light/dark themes adapt automatically; fine if domain-meaningful." % p.hex[:5])
 extra_css=len(re.findall(r"<style\b", html))-1
 if extra_css>0: notes.append("%d custom <style> block%s besides base.css: ensure custom rules use base.css tokens so light and dark themes both stay legible." % (extra_css,"" if extra_css==1 else "s"))
@@ -113,8 +115,8 @@ if p.svgs==0 and "<canvas" not in html:
     notes.append("no visual figure on the page. Right for an essay or a pure argument; check whether a diagram, split visual, or interactive would make any mechanism clearer.")
 for i,t in body:
     w=len(re.sub(r'<[^>]+>',' ',t).split())
-    if w>500 and '<svg' not in t and '<canvas' not in t and '<table' not in t and '<ul' not in t and '<ol' not in t and '<pre' not in t and '<blockquote' not in t and 'callout' not in t:
-        notes.append('section %s has %d words and no visual, callout, table, list, quote or code. Consider pairing it with a diagram (.split) or callout box.' % (i,w))
+    if w>250 and '<svg' not in t and '<canvas' not in t and '<table' not in t and '<ul' not in t and '<ol' not in t and '<pre' not in t and '<blockquote' not in t and 'callout' not in t:
+        notes.append('section %s has %d words and no visual, callout, table, list, quote or code. Tighten it, add a concrete example, or pair it with a diagram (.split).' % (i,w))
 
 # headings copied from a shipped example (the example itself, matched by title, is exempt)
 def h2s(s): return {re.sub(r"\s+"," ",re.sub(r"<[^>]+>","",h)).strip() for h in re.findall(r"<h2[^>]*>(.*?)</h2>", s, flags=re.S)}

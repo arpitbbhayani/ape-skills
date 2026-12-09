@@ -32,6 +32,7 @@ what you find, most serious first, quoting the page each time.
    this reader would not miss.
 5. Undefined: a term used before it is explained, for this reader.
 6. Unanswered: the question you most wanted answered after reading and did not get.
+7. Bloat or analogies: any analogy ("like a...") used instead of a concrete example, any repetition across heading/prose/figure, or any abstract passage that would click faster with one tiny real example.
 
 For each finding give: the quote, what the source says (with its location), and severity
 (wrong | misleading | omitted | unclear). If a category has nothing, say "none found".
@@ -45,4 +46,5 @@ with | between cells; these are markup, not errors.
 - **unlabelled additions:** say in the sentence that they are the page's own, or remove them. Do not add a tag or chip.
 - **omitted:** add it only if the stated reader needs it. A finding that restores detail you cut on purpose for this reader goes in the gaps report, not on the page.
 - **unclear, undefined, unanswered:** fix if the source answers it; otherwise show it as "not stated" or an open question.
+- **bloat or analogies:** cut the filler or repetition, and replace any analogy with a one-line concrete example.
 - Rebuild and re-verify. Anything you decide not to act on goes in the gaps report with the reason. Do not drop a finding silently.

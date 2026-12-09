@@ -30,7 +30,9 @@ Run it on your own page before delivering a design doc, a system design, a PR gu
 - **Numbers without provenance:** no hardware, workload, baseline or method.
 - **The obvious next question** a curious reader asks right after the point lands.
 - **The example never given:** an abstract mechanism with no worked trace.
-- **The analogy that breaks,** used past its limit with no note of where it stops.
+- **Abstract before concrete:** explaining a general rule or architecture for a paragraph before showing one tiny worked input and output.
+- **Analogy instead of example:** explaining something as "like a library / restaurant / post office / cheque stub" instead of showing one small, real input and what happens to it. Replace every analogy with a concrete example.
+- **Bloat and repetition:** prose that restates a heading, table, or figure caption, or uses five sentences where two sentences and a tiny example would click faster.
 - **Unearned confidence:** a trade-off shown as free, a result generalised past its setup.
 - **The missing counter-case:** when this approach is wrong, or who should not use it.
 - **Wrong altitude:** three paragraphs on a trivial detail, one line on the hard part.
